@@ -1,0 +1,12 @@
+{
+  "name": "rtk-sites-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "snowflake-sdk": "^3.3.0"
+  }
+}
