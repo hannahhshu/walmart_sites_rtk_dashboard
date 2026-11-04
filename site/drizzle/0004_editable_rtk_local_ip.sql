@@ -1,0 +1,1 @@
+ALTER TABLE `tower_overrides` ADD `rtk_local_ip` text;

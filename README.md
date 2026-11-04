@@ -1,28 +1,47 @@
-# RTK site operations dashboard
+# Walmart DDS Towers and RTK Survey
 
-A local dashboard for Walmart site records, tower positions, dock/ZIP mappings, and GSSO-entered RTK unit statuses.
+The hosted dashboard displays Walmart RTK towers, docks, ZIPs, and operator-entered overrides. RTK Survey posts lowering requests to Slack, releases a lock code after authorized NTRIP confirmation, and sends tower and survey reminders.
 
-## Run locally
+**Current application source: [`site/`](site/).** The Node app and `data/` files at the repository root are the older local prototype, retained for history. Run current application commands from `site/`, not the repository root. Its old instructions are preserved in [the legacy guide](docs/legacy-local-app.md).
 
-Requires Node.js 20 or newer. In PowerShell, run `npm.cmd install` and then `npm.cmd start`. Open http://localhost:3000.
+- [Live dashboard](https://walmart-dds-towers.zipline.chatgpt.site/)
+- [Start the handoff](docs/handoff.md)
+- [Architecture and feature map](docs/architecture.md)
+- [Operations and deployment runbook](docs/runbook.md)
+- [Coding-agent instructions](AGENTS.md)
 
-## Snowflake tower data
+## Local development
 
-Copy `.env.example` to `.env` and fill in the settings approved by your Snowflake admin. The server reads `.env` at startup. The file is ignored by Git; never put real values in `.env.example` or browser code.
+Requires Node.js 22.13 or newer, including `node:sqlite`, and npm. From the repository root:
 
-Required connection values are `SF_ACCOUNT`, `SF_USERNAME`, `SF_AUTHENTICATOR`, and `SF_WAREHOUSE`. Set only the credential field(s) required by the approved authenticator. `SF_ROLE` is optional and should only be supplied if your admin specifies it. The query fully qualifies the `BIZ.DBT` and `BIZ.DBT_STG` tables, so it does not assume a default database or schema.
+```sh
+cd site
+npm run install:ci
+node --test test/*.test.mjs
+node node_modules/typescript/bin/tsc --noEmit --incremental false
+npm run build
+npm run dev
+```
 
-Snowflake API endpoints remain available, but the dashboard no longer displays a separate RTK tagged towers table.
+The development server normally uses `http://127.0.0.1:5173/`. Live Snowflake, Sites identity, runtime secrets, and production D1 state are not supplied by this repository. Local preview uses a development identity without production editor or NTRIP permissions. See the [runbook](docs/runbook.md) for local database setup and safe testing.
 
-## Local RTK dashboard
+## Current workflow
 
-The site directory contains Walmart locations only. Site IDs use the format **Walmart - number (city)**. It includes one row per tower, with ZIP IDs grouped under their associated dock IDs. The **Tower Position** control sits beside **RTK Status** and uses the same menu style; position and RTK status changes are saved locally. ZIPRTK units set to Down or In progress flag the site.
+1. A signed-in visitor requests lowering. Slack tags DFW GSSO on-call and the verified requester when a Slack identity can be matched.
+2. The code stays held until an authorized person confirms NTRIP is disabled on the dashboard. The Slack button opens that signed-in confirmation page; the software does not disable NTRIP itself.
+3. The code is posted once into the original thread and queued for hourly cleanup after three hours, normally within 3–4 hours.
+4. Before code release starts, the requester or a dashboard editor can cancel the request. Cancellation deletes the stored Slack parent, removes approval controls, and blocks code release.
+5. Observed lowering and the survey reminder use the matching request thread. Without a valid request, alerts remain standalone. A reminder requires observations spanning at least 30 minutes continuously raised after lowering.
+6. A one-time follow-up is due 24 hours after the survey reminder. Automated survey claiming, reply interpretation, and completion/closure are not implemented.
 
-## API
+The two active cloud jobs run hourly. Monitoring does not require the dashboard or a user's computer to remain open. Source latency, failed runs, and approval failures can delay messages.
 
-- `GET /api/sites` returns the local site records.
-- `PATCH /api/sites/:id` updates unit statuses for an existing site.
-- `GET /api/rtk-towers` returns live Snowflake rows, or the saved snapshot if the live query fails.
-- `GET /api/rtk-towers/snapshot` returns the saved tower snapshot.
+## Source and deployment
 
-The server binds to `127.0.0.1` by default. No Snowflake connection was tested until valid approved settings are configured.
+This handoff captures **published Site version 63**, source commit `a282c704087fa26104254b1ae459977aeb4a1e39`, checked on November 4, 2026. [Snapshot provenance](docs/site-source-snapshot.json) records the original file hashes. Two copied operational guides are corrected to match the current behavior; application code is unchanged.
+
+GitHub is a source/review handoff. A GitHub push does not publish the live Site, transfer Site ownership, copy runtime data, or transfer cloud jobs. Use the supported Sites workflow for the existing project, as described in the runbook.
+
+## Data and credentials
+
+Keep this source in an approved private repository: it contains internal operational configuration and access lists. Never commit Slack tokens, webhook URLs, actual lock codes, environment files, D1 exports, or browser/tool session data. Production secrets are configured in Sites; the database is managed separately. Run `node scripts/check-handoff.mjs` before a source handoff.

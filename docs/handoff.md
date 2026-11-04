@@ -1,0 +1,60 @@
+# Maintainer handoff
+
+This handoff records the implemented state on **November 4, 2026**, at Sites version **63**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+
+## First session
+
+1. Read `AGENTS.md`, [architecture](architecture.md), and [runbook](runbook.md).
+2. Get access to the private source repository, the existing Site, its owner-operated schedules, and the RTK Survery Slack app as appropriate to your responsibilities.
+3. Run the source tests from `site/`. Locate the current publication before editing the live app; the GitHub snapshot can become older than production.
+4. Read the monitor and cleanup health tools without submitting observations or deleting messages.
+5. Confirm who will own the Site, runtime secrets, Slack app administration, and cloud schedules after Hannah leaves. Record the accepted owners below.
+
+## Ownership checklist
+
+| Resource | Current reference | Handoff action |
+| --- | --- | --- |
+| Site | [Walmart DDS Towers](https://walmart-dds-towers.zipline.chatgpt.site/), project ID in `site/.openai/hosting.json` | Grant the maintainer the required Sites access; verify supported ownership transfer with the platform/admin. |
+| Source repository | `hannahhshu/walmart_sites_rtk_dashboard` | Resolve the public/private audience before pushing this internal source. Decide whether Zipline organization ownership is required. |
+| Site MCP owner gate | Hannah email in `site/app/mcp/route.ts` | Coordinate any authorized change with the account and cloud schedules. GitHub permission alone does not grant these actions. |
+| Recurring tower monitor | `Walmart tower raised reminders`, enabled and hourly at inspection | Confirm the new owner can run the native Snowflake-to-MCP workflow and inspect run failures. |
+| Recurring code cleanup | `Delete expired RTK lock-code replies`, enabled and hourly at inspection | Confirm ownership and continuity; a failed/stale heartbeat prevents new code release. |
+| Slack app | RTK Survery, app ID `A0C75G2JHGS` | Arrange app collaboration/admin access and use approved secret-management processes. Do not copy credentials into chat or GitHub. |
+| Slack destination | Private `#walmart-rtk-survey-alerts`, `C0C4DH5MTHB` | Preserve destination and bot membership. |
+| Sites secrets | `SLACK_BOT_TOKEN`, `SLACK_WEBHOOK_URL` | Keep encrypted in Sites. Confirm successor administration and rotation procedure. No values are in this handoff. |
+| D1 | Existing Site binding `DB` | Preserve data, leases, cancellation records, message queues and grants. Arrange authorized backup/recovery separately. |
+| Snowflake | Declared read-only connector in the hosting manifest | Confirm the new operator/cloud task has approved connected access; no Snowflake writes are needed. |
+
+There is also a disabled one-shot cloud verification task. It is not the recurring monitor and should not be mistaken for a disabled production job.
+
+## Implemented
+
+- Live tower/dock/ZIP data and operator overrides; fixed site RTK computer names.
+- Editor-management modal: original 17 editors can add editor emails; added editors do not get management or NTRIP permissions.
+- Real Slack lowering requests with GSSO group and requester mentions; production messages no longer say they are tests.
+- Explicit dashboard NTRIP approval, code held until approval, once-only thread release, and hourly expiry cleanup.
+- Pending-request cancellation by requester or editor, with safe retries and cancellation tombstones. Older records without requester email are editor-only.
+- Threaded lowering notifications, an evidence-based raised reminder mentioning Hannah, standalone alerts when no valid request exists, and a one-time 24-hour follow-up.
+
+## Known limitations and unfinished work
+
+- NTRIP authorization is a saved human allowlist, not live Slack-group membership. It currently includes Hannah, Pavani, Justin Barlage, Thomas Pooler, and Vicente Ibarra. Rotations need an authorized source update.
+- Slack buttons open the dashboard. The bot does not listen to Slack confirmations, replies, or reactions. An immediate native Slack interaction flow would need a supported authenticated backend and Slack event/interaction configuration.
+- Hourly cloud jobs and archive latency delay detection. Code expiry is normally 3–4 hours, not an exact three-hour deletion guarantee.
+- Automatic requester directory matching still returned `missing_scope` on the November 4 read-only check. The verified fallback map works for known users. An administrator must resolve installation of the approved directory scopes before relying on automatic lookup for everyone.
+- Survey claiming, assignment buttons, completion parsing, and automatic closure are not implemented. The current follow-up asks Hannah for a human response and does not inspect it.
+- There is no incident.io integration; that approach was abandoned.
+- Owner-only MCP authorization and schedules currently depend on Hannah. Transfer is not completed by copying source to another account.
+- Existing root-checkout uncommitted changes were deliberately excluded. The older prototype's committed files are retained at the root; its README is archived in [legacy-local-app.md](legacy-local-app.md).
+
+## Last inspected health
+
+Both recurring cloud jobs were enabled. The monitor's last successful check was `2026-11-04T18:07:38.019Z` with `source = cloud-observations` and no error. Cleanup reported healthy, no error, and zero pending code deletions at inspection. These are historical observations; re-read the health tools during handoff.
+
+## Starting a change with Codex
+
+The repository's `AGENTS.md` supplies persistent project instructions; see [OpenAI's workflow guide](https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex). A useful starting request is:
+
+> Read AGENTS.md and the handoff/runbook. Implement [specific change] in the current Site app, preserve existing permissions and monitor state, run the relevant checks, and tell me what needs publication. If I request a live update, reconcile the current published source and use the existing Sites project.
+
+Update these documents with the actual resulting behavior when a feature changes. Keep proposals and unimplemented features separate from working behavior.

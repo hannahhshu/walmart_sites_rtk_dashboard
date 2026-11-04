@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { DatabaseSync } from 'node:sqlite';
+
+const confirmationRequest=(parentTs,extra={},origin='https://site.test')=>new Request('https://site.test/api/ntrip-confirmations',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({parentTs,ntripDisabled:true,...extra})});
+const cancellationRequest=(parentTs,extra={},origin='https://site.test')=>new Request('https://site.test/api/tower-lowering-requests/cancel',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({parentTs,...extra})});
+
+test('requester cancellation deletes only its original Slack message, hides approval and blocks stale confirmation',async()=>{
+ const h=harness();try{
+  h.signInAs('new.viewer@flyzipline.com');const {parentTs}=await(await h.post(request())).json();
+  assert.equal((await(await h.list()).json()).requests[0].canCancel,true);
+  h.signInAs('other.viewer@flyzipline.com');assert.equal((await(await h.list()).json()).requests.length,0);
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,403);assert.equal(h.calls.length,1);
+  h.signInAs(' NEW.VIEWER@FLYZIPLINE.COM ');assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);
+  const deletes=h.calls.filter(c=>c.method==='chat.delete');assert.equal(deletes.length,1);assert.equal(deletes[0].payload.ts,parentTs);assert.equal(deletes[0].payload.channel,'C0C4DH5MTHB');
+  const row=h.db.prepare('SELECT * FROM tower_ntrip_approvals').get();assert.equal(row.status,'cancelled');assert.equal(row.cancelled_by,'new.viewer@flyzipline.com');assert.equal(row.cancelled_at,h.now());
+  assert.equal((await(await h.list()).json()).requests.length,0);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);assert.equal(h.calls.length,2);
+  h.signInAs('hannah.shu@flyzipline.com');assert.equal((await h.confirm(confirmationRequest(parentTs))).status,409);assert.equal(h.calls.length,2);
+ }finally{h.db.close()}
+});
+
+test('existing and newly granted editors can cancel; old requests without owner email remain editor-only',async()=>{
+ const h=harness();try{
+  h.signInAs('new.viewer@flyzipline.com');let {parentTs}=await(await h.post(request())).json();
+  h.db.prepare('UPDATE tower_ntrip_approvals SET requester_email=NULL WHERE parent_ts=?').run(parentTs);
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,403);
+  h.signInAs('eddy.ceniceros@flyzipline.com');assert.equal((await(await h.list()).json()).requests[0].canCancel,true);assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);
+  h.signInAs('new.viewer@flyzipline.com');({parentTs}=await(await h.post(request())).json());
+  h.db.prepare('INSERT INTO dashboard_editor_grants VALUES (?,?,?)').run('added.editor@flyzipline.com','hannah.shu@flyzipline.com',h.now());
+  h.signInAs('added.editor@flyzipline.com');assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);
+ }finally{h.db.close()}
+});
+
+test('cancellation validates identity, origin and body before Slack deletion',async()=>{
+ const h=harness();try{
+  const {parentTs}=await(await h.post(request())).json();
+  assert.equal((await h.cancel(cancellationRequest(parentTs,{},'https://evil.test'))).status,403);
+  assert.equal((await h.cancel(cancellationRequest(parentTs,{email:'hannah.shu@flyzipline.com'}))).status,400);
+  assert.equal((await h.cancel(cancellationRequest('invalid'))).status,400);
+  h.anonymous();assert.equal((await h.cancel(cancellationRequest(parentTs))).status,401);assert.equal(h.calls.length,1);
+ }finally{h.db.close()}
+});
+
+test('failed cancellation keeps code release blocked and safely retries the same Slack message',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();h.fail('chat.delete');
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,409);
+  assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals').get().status,'cancel_failed');
+  assert.equal((await(await h.list()).json()).requests[0].canCancel,true);
+  assert.equal((await h.confirm(confirmationRequest(parentTs))).status,409);
+  h.fail('missing-parent');assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);
+  assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals').get().status,'cancelled');
+  assert.deepEqual(h.calls.filter(c=>c.method==='chat.delete').map(c=>c.payload.ts),[parentTs,parentTs]);
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);
+ }finally{h.db.close()}
+});
+
+test('cancellation cannot delete a released-code request or an observed lowering',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();let {parentTs}=await(await h.post(request())).json();await h.confirm(confirmationRequest(parentTs));
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,409);assert.equal(h.calls.filter(c=>c.method==='chat.delete').length,0);
+  ({parentTs}=await(await h.post(request())).json());h.db.prepare('UPDATE tower_lowering_threads SET lowered_at=? WHERE parent_ts=?').run(h.now(),parentTs);
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,409);assert.equal(h.calls.filter(c=>c.method==='chat.delete').length,0);
+ }finally{h.db.close()}
+});
+
+test('racing approval and cancellation can never both release a code and delete the request',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();
+  const [cancel,confirm]=await Promise.all([h.cancel(cancellationRequest(parentTs)),h.confirm(confirmationRequest(parentTs))]);
+  const deleted=h.calls.some(c=>c.method==='chat.delete'),released=h.calls.some(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);
+  assert.equal(deleted&&released,false);assert.equal(deleted||released,true);assert.ok(cancel.status===409||confirm.status===409);
+ }finally{h.db.close()}
+});
+
+test('cancelled newest request does not capture later alerts or fall back to an older request thread',async()=>{
+ const h=harness();try{
+  await h.post(request());h.advance(10);const {parentTs}=await(await h.post(request())).json();await h.cancel(cancellationRequest(parentTs));h.advance(100);
+  const count=h.calls.length;assert.equal(await h.sendLoweredNoticeInRequestThread(body.towerId,h.now(),'lowered'),false);assert.equal(h.calls.length,count);
+  await h.checkTowerAlerts([{tower:body.towerId,site:body.siteName,lowered:true,at:h.now()}]);
+  assert.equal(h.calls.at(-1).payload.thread_ts,undefined);assert.match(h.calls.at(-1).payload.text,/reported lowered/);
+ }finally{h.db.close()}
+});
+
+test('expired approvals stay cancellable and interrupted cancellation can be safely resumed',async()=>{
+ const h=harness();try{
+  h.signInAs('new.viewer@flyzipline.com');const {parentTs}=await(await h.post(request())).json();h.advance(25*60*60_000);
+  let list=await(await h.list()).json();assert.equal(list.requests[0].confirmable,false);assert.equal(list.requests[0].canCancel,true);
+  h.db.prepare("UPDATE tower_ntrip_approvals SET status='cancelling',cancelled_at=? WHERE parent_ts=?").run(h.now(),parentTs);
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,409);assert.equal(h.calls.length,1);
+  h.advance(61_000);list=await(await h.list()).json();assert.equal(list.requests[0].canCancel,true);
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);assert.equal(h.calls.at(-1).payload.ts,parentTs);
+ }finally{h.db.close()}
+});
+
+test('request alone never releases a code; Slack button opens its specific pending approval',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const result=await(await h.post(request())).json();
+  assert.equal(result.awaitingConfirmation,true);assert.equal(result.codeSent,false);assert.equal(h.calls.length,1);
+  const approval=h.db.prepare('SELECT * FROM tower_ntrip_approvals').get();
+  assert.equal(approval.status,'pending');assert.equal(approval.parent_ts,result.parentTs);
+  assert.equal(h.calls[0].payload.blocks[1].elements[0].url,'https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest='+approval.id);
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);
+  assert.ok(!JSON.stringify(await(await h.list()).json()).includes('fixture-lock'));
+ }finally{h.db.close()}
+});
+
+test('only verified human approvers can confirm; GET, forged inputs and cross-origin requests never release',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();
+  for(const email of ['eddy.ceniceros@flyzipline.com','nestor.arteaga@flyzipline.com','fake@flyzipline.com']){
+   h.signInAs(email);assert.equal((await h.confirm(confirmationRequest(parentTs))).status,403);
+   assert.equal((await(await h.list()).json()).canConfirm,false);
+   await assert.rejects(h.confirmNtripDisabled(parentTs,email));
+  }
+  h.signInAs('hannah.shu@flyzipline.com');await h.list();assert.equal(h.calls.length,1);
+  assert.equal((await h.confirm(confirmationRequest(parentTs,{},'https://evil.test'))).status,403);
+  assert.equal((await h.confirm(confirmationRequest(parentTs,{confirmedBy:'fake'}))).status,400);
+  assert.equal((await h.confirm(confirmationRequest(parentTs,{ntripDisabled:false}))).status,400);
+  h.anonymous();assert.equal((await h.confirm(confirmationRequest(parentTs))).status,401);assert.equal(h.calls.length,1);
+ }finally{h.db.close()}
+});
+
+test('each temporary approver releases once into the original thread with audit and three-hour expiry',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();
+  for(const email of ['hannah.shu@flyzipline.com','justin.barlage@flyzipline.com','tom.pooler@flyzipline.com','vicente.ibarra@flyzipline.com','pavani.tenneti@flyzipline.com']){
+   h.signInAs(email);const {parentTs}=await(await h.post(request())).json();const before=h.calls.length;
+   const results=await Promise.all([h.confirm(confirmationRequest(parentTs)),h.confirm(confirmationRequest(parentTs))]);
+   assert.ok(results.some(response=>response.status===200));assert.equal(h.calls.length,before+1);
+   assert.equal(h.calls.at(-1).payload.thread_ts,parentTs);assert.equal(h.calls.at(-1).payload.blocks[0].text.type,'plain_text');
+   const approval=h.db.prepare('SELECT * FROM tower_ntrip_approvals WHERE parent_ts=?').get(parentTs);
+   assert.equal(approval.status,'sent');assert.equal(approval.confirmed_by,email);assert.equal(approval.confirmed_at,h.now());
+   assert.equal((await h.confirm(confirmationRequest(parentTs))).status,200);assert.equal(h.calls.length,before+1);
+   const job=h.db.prepare('SELECT * FROM slack_lock_code_messages WHERE parent_ts=?').get(parentTs);assert.equal(job.expires_at-h.now(),3*60*60_000);
+  }
+ }finally{h.db.close()}
+});
+
+test('expired approvals and uncertain Slack deliveries cannot be replayed',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();let {parentTs}=await(await h.post(request())).json();h.advance(24*60*60_000+1);
+  assert.equal((await h.confirm(confirmationRequest(parentTs))).status,409);assert.equal(h.calls.length,1);
+  h.healthy();({parentTs}=await(await h.post(request())).json());h.fail('chat.postMessage');
+  await h.confirm(confirmationRequest(parentTs));const count=h.calls.length;h.fail('');
+  assert.equal((await h.confirm(confirmationRequest(parentTs))).status,409);assert.equal(h.calls.length,count);
+  assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals WHERE parent_ts=?').get(parentTs).status,'uncertain');
+ }finally{h.db.close()}
+});
+
+function harness() {
+  const db = new DatabaseSync(':memory:');
+  for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
+  let user={displayName:'Dashboard Viewer',email:'hannah.shu@flyzipline.com'}, now=Date.now(), serial=0, failure='';
+  const calls=[],lookups=[];
+  const env={DB:{prepare(sql){const statement=db.prepare(sql);const wrap=(args=[])=>({bind(...values){return wrap(values)},async first(){return statement.get(...args)||null},async all(){return {results:statement.all(...args)}},async run(){return {meta:{changes:Number(statement.run(...args).changes)}}}});return wrap();}},SECRET_SLACK_BOT_TOKEN:{get:async()=> 'xoxb-fixture-only'},SECRET_SLACK_WEBHOOK_URL:{get:async()=> 'https://hooks.slack.com/services/fixture-only'}};
+  class Clock extends Date { static now(){return now;} }
+  const modules={};
+  function load(path){const exports={};const source=ts.transpileModule(fs.readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+    vm.runInNewContext(source,{exports,Error,Response,URL,AbortSignal,crypto,Date:Clock,fetch:async(url,options)=>{
+      assert.equal(options.redirect,'manual');const parsed=new URL(url),method=parsed.pathname.split('/').at(-1);
+      if(method==='users.lookupByEmail') {
+        assert.equal(options.method,'GET');const email=parsed.searchParams.get('email');lookups.push(email);
+        if(failure===method)return Response.json({ok:false,error:'missing_scope'});
+        return Response.json({ok:true,user:{id:modules.requesters.requesterSlackId(email)||'U0NEWUSER123',team_id:failure==='wrong-team'?'T-OTHER':'T1NMQSRKN',deleted:failure==='deleted',is_bot:failure==='bot',profile:{email:failure==='wrong-email'?'wrong@flyzipline.com':email}}});
+      }
+      const payload=JSON.parse(options.body);calls.push({method,payload});
+      if(url.startsWith('https://hooks.slack.com/'))return new Response('ok');
+      if(failure==='invalid_auth' && method==='chat.postMessage')return Response.json({ok:false,error:'invalid_auth'});
+      if(failure==='missing-parent' && method==='chat.delete')return Response.json({ok:false,error:'message_not_found'});if(method===failure)return Response.json({ok:false,error:'ratelimited'});
+      if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
+      return Response.json({ok:true,channel:'C0C4DH5MTHB',ts:'1700000000.'+String(++serial).padStart(6,'0')});
+    },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){throw new Error('No source query expected')}};if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
+  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');
+  modules.observations=load('../lib/tower-observations.ts');const monitor=load('../lib/tower-monitor.ts');
+  return {db,calls,lookups,...modules.requesters,...modules.slack,...monitor,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
+ const response=await route.POST(req);if(response.status!==200)return response;
+ const result=await response.json();if(!result.awaitingConfirmation)return Response.json(result);
+ const released=await modules.slack.confirmNtripDisabled(result.parentTs,'hannah.shu@flyzipline.com');
+ return Response.json({...result,...released});
+},signInAs(email){user={displayName:'Dashboard Viewer',email}},now(){return now},anonymous(){user=null},advance(ms){now+=ms},fail(method){failure=method},healthy(){db.prepare('INSERT OR REPLACE INTO slack_lock_code_cleanup VALUES (1,?,NULL)').run(now)},code(){db.prepare('INSERT INTO tower_overrides (tower_id,lock_code,updated_at) VALUES (?,?,?)').run('p2-tower-264','fixture-lock','test')}};
+}
+const body={towerId:'p2-tower-264',siteName:'/USA/DFW/Anna/Walmart-6963'};
+const request=(value=body,origin='https://site.test')=>new Request('https://site.test/api/tower-lowering-requests',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(value)});
+
+test('anonymous, cross-origin, malformed and client-supplied code requests never reach Slack',async()=>{
+ const h=harness();try{assert.equal((await h.postThenConfirm(request(body,'https://elsewhere.test'))).status,403);for(const input of [null,[],{...body,towerId:'bad'},{...body,siteName:'Anna'},{...body,requester:'fake'},{...body,lockCode:'injected'}])assert.equal((await h.postThenConfirm(request(input))).status,400);h.anonymous();assert.equal((await h.postThenConfirm(request())).status,401);assert.equal(h.calls.length,0);}finally{h.db.close()}
+});
+test('viewer request creates a bot parent and code reply in that same thread; code stays out of browser and queue',async()=>{
+ const h=harness();try{h.code();h.healthy();const response=await h.postThenConfirm(request());assert.equal(response.status,200);const result=await response.json();assert.equal(result.codeSent,true);assert.ok(!JSON.stringify(result).includes('fixture-lock'));assert.equal(h.calls.length,2);const [parent,reply]=h.calls;assert.ok(parent.payload.text.startsWith('Tower lowering request\n\n'));assert.ok(!parent.payload.text.includes('THIS IS A TEST'));assert.ok(!parent.payload.text.includes('Replying in Slack'));assert.ok(!reply.payload.text.includes('THIS IS A TEST'));assert.match(parent.payload.text,/Requested by: <@U0BUG9BS6Q3>/);assert.ok(!parent.payload.text.includes('fixture-lock'));assert.equal(reply.payload.thread_ts,'1700000000.000001');assert.equal(reply.payload.reply_broadcast,false);assert.equal(reply.payload.blocks[0].text.type,'plain_text');assert.match(reply.payload.text,/fixture-lock/);const job=h.db.prepare('SELECT * FROM slack_lock_code_messages').get();assert.equal(job.parent_ts,reply.payload.thread_ts);assert.equal(job.code_message_ts,'1700000000.000002');assert.equal(job.expires_at-job.created_at,3*60*60_000);assert.ok(!JSON.stringify(job).includes('fixture-lock'));}finally{h.db.close()}
+});
+test('missing code sends a helpful thread reply instead of an invented code',async()=>{
+ const h=harness();try{h.healthy();const result=await(await h.postThenConfirm(request())).json();assert.equal(result.codeSent,false);assert.match(h.calls[1].payload.text,/No lock code is saved/);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);}finally{h.db.close()}
+});
+
+test('requester mention follows authenticated email, preserves plain code replies, and escapes injected mentions',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();h.signInAs(' MARK.TRUTY@FLYZIPLINE.COM ');
+  const response=await h.postThenConfirm(request({...body,siteName:'/US/<@U0UNWANTED>/Walmart-6963'}));assert.equal(response.status,200);
+  const [parent,code]=h.calls;assert.match(parent.payload.text,/Requested by: <@U0B77GTV1CG>/);
+  assert.match(parent.payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);assert.equal(parent.payload.mrkdwn,true);
+  assert.match(parent.payload.text,/&lt;@U0UNWANTED&gt;/);assert.equal(parent.payload.blocks[0].text.type,'mrkdwn');
+  assert.equal(code.payload.blocks[0].text.type,'plain_text');assert.equal(code.payload.thread_ts,'1700000000.000001');
+  const before=h.calls.length;const invalid=await h.postThenConfirm(request({...body,requesterId:'U0UNWANTED'}));assert.equal(invalid.status,400);assert.equal(h.calls.length,before);
+ }finally{h.db.close()}
+});
+
+test('unmapped viewers still request lowering with a visible no-ping warning',async()=>{
+ const h=harness();try{
+  h.signInAs('new.viewer@flyzipline.com');h.fail('users.lookupByEmail');const result=await(await h.post(request())).json();
+  assert.equal(result.sent,true);assert.match(result.warning,/without a Slack ping/);
+  assert.match(h.calls[0].payload.text,/Requested by: Dashboard Viewer/);assert.equal(h.calls[0].payload.blocks[0].text.type,'mrkdwn');
+  assert.match(h.calls[0].payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);
+ }finally{h.db.close()}
+});
+
+test('new requesters resolve through Slack without a saved mapping, including mixed-case Nestor email',async()=>{
+ const h=harness();try{
+  h.signInAs('new.viewer@flyzipline.com');await h.postThenConfirm(request());assert.match(h.calls[0].payload.text,/Requested by: <@U0NEWUSER123>/);
+  assert.deepEqual(h.lookups,['new.viewer@flyzipline.com']);assert.equal(h.calls[0].payload.blocks[0].text.type,'mrkdwn');
+  h.signInAs('Nestor.Arteaga@flyzipline.com');await h.postThenConfirm(request());assert.match(h.calls[2].payload.text,/Requested by: <@U0AQBGN6ENR>/);
+  assert.equal(h.lookups.at(-1),'nestor.arteaga@flyzipline.com');
+ }finally{h.db.close()}
+});
+
+test('wrong account, workspace, deactivated user and bot lookup responses never become requester pings',async()=>{
+ const h=harness();try{
+  for(const failure of ['wrong-email','wrong-team','deleted','bot']) {h.fail(failure);await assert.rejects(h.lookupRequesterSlackId('new.viewer@flyzipline.com'));assert.equal(await h.resolveRequesterSlackId('new.viewer@flyzipline.com'),undefined);}
+  h.fail('users.lookupByEmail');assert.equal(await h.resolveRequesterSlackId('Nestor.Arteaga@flyzipline.com'),'U0AQBGN6ENR');
+  const count=h.calls.length;const status=await h.requesterMentionStatus();assert.equal(status.automaticLookup,false);assert.equal(h.calls.length,count);
+ }finally{h.db.close()}
+});
+test('no cleanup heartbeat or a stale heartbeat withholds the code while preserving the request',async()=>{
+ const h=harness();try{h.code();let r=await(await h.postThenConfirm(request())).json();assert.equal(r.codeSent,false);assert.equal(h.calls.length,1);h.healthy();h.advance(91*60_000);r=await(await h.postThenConfirm(request())).json();assert.equal(r.codeSent,false);assert.equal(h.calls.length,2);}finally{h.db.close()}
+});
+test('cleanup never deletes early or deletes the parent and is idempotent',async()=>{
+ const h=harness();try{h.code();h.healthy();await h.postThenConfirm(request());await h.cleanupExpiredLockCodes();assert.equal(h.calls.filter(c=>c.method==='chat.delete').length,0);h.advance(3*60*60_000+1);let r=await h.cleanupExpiredLockCodes();assert.equal(r.deleted,1);const deleted=h.calls.filter(c=>c.method==='chat.delete');assert.equal(deleted.length,1);assert.equal(deleted[0].payload.ts,'1700000000.000002');assert.equal(deleted[0].payload.channel,'C0C4DH5MTHB');r=await h.cleanupExpiredLockCodes();assert.equal(r.deleted,0);assert.equal(h.calls.filter(c=>c.method==='chat.delete').length,1);}finally{h.db.close()}
+});
+test('failed deletion stays queued, blocks new code release, and retries on a later check',async()=>{
+ const h=harness();try{h.code();h.healthy();await h.postThenConfirm(request());h.advance(3*60*60_000+1);h.fail('chat.delete');let r=await h.cleanupExpiredLockCodes();assert.equal(r.failed,1);assert.equal(r.healthy,false);assert.equal(h.db.prepare('SELECT deleted_at FROM slack_lock_code_messages').get().deleted_at,null);const calls=h.calls.length;const result=await(await h.postThenConfirm(request())).json();assert.equal(result.codeSent,false);assert.equal(h.calls.length,calls+1);h.fail('');r=await h.cleanupExpiredLockCodes();assert.equal(r.deleted,1);assert.equal(r.healthy,true);}finally{h.db.close()}
+});
+test('cleanup status is read-only and contains no lock codes',async()=>{
+ const h=harness();try{h.code();h.healthy();const state=await h.lockCodeCleanupStatus();assert.equal(h.calls.length,0);assert.equal(state.healthy,true);assert.ok(!JSON.stringify(state).includes('fixture-lock'));}finally{h.db.close()}
+});
+
+test('invalid bot authentication preserves the webhook request and never posts a code',async()=>{const h=harness();try{h.code();h.healthy();h.fail('invalid_auth');const response=await h.postThenConfirm(request());assert.equal(response.status,200);const result=await response.json();assert.equal(result.sent,true);assert.equal(result.codeSent,false);assert.match(result.warning,/token is corrected/);assert.equal(h.calls.length,2);assert.ok(!h.calls[1].payload.text.includes('fixture-lock'));assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);}finally{h.db.close()}});
+
+test('monitor threads the lowered notice under the latest request, sends it once, and preserves Hannah reminder',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();await h.postThenConfirm(request());h.advance(10);await h.postThenConfirm(request());h.advance(1000);
+  const observation=(lowered)=>({tower:body.towerId,site:'US/DFW/Anna/Walmart-6963',lowered,at:h.now()});
+  const lowered=observation(true);let result=await h.checkTowerAlerts([lowered]);
+  assert.equal(result.loweredSent.length,1);assert.equal(h.calls.length,5);
+  assert.equal(h.calls[4].payload.thread_ts,'1700000000.000003');assert.equal(h.calls[4].payload.reply_broadcast,false);
+  assert.match(h.calls[4].payload.text,/reported lowered/);assert.ok(!h.calls[4].payload.text.includes('fixture-lock'));
+  await h.checkTowerAlerts([lowered]);assert.equal(h.calls.length,5);
+  h.advance(1000);await h.checkTowerAlerts([observation(false)]);
+  h.advance(31*60_000);result=await h.checkTowerAlerts([observation(false)]);
+  assert.equal(result.sent.length,1);assert.match(h.calls.at(-1).payload.text,/<@U0BUG9BS6Q3>/);
+  assert.equal(h.calls.at(-1).payload.thread_ts,'1700000000.000003');
+  assert.equal(h.calls.at(-1).payload.blocks[0].text.type,'mrkdwn');
+  const reminderAt=h.now();const queue=h.db.prepare('SELECT * FROM tower_survey_followups').get();
+  assert.equal(queue.due_at,reminderAt+24*60*60_000);assert.equal(queue.parent_ts,'1700000000.000003');
+  assert.ok(!JSON.stringify(queue).includes('fixture-lock'));
+  const count=h.calls.length;h.advance(24*60*60_000-1);await h.sendDueSurveyFollowups();assert.equal(h.calls.length,count);
+  h.advance(1);result=await h.checkTowerAlerts([observation(false)]);
+  assert.equal(result.surveyFollowupsSent,1);assert.equal(h.calls.at(-1).payload.thread_ts,queue.parent_ts);
+  assert.match(h.calls.at(-1).payload.text,/Please confirm in this thread/);assert.match(h.calls.at(-1).payload.text,/<@U0BUG9BS6Q3>/);
+  await h.checkTowerAlerts([observation(false)]);assert.equal(h.calls.length,count+1);
+  assert.equal((await h.surveyFollowupStatus()).pending,0);
+ }finally{h.db.close()}
+});
+
+test('standalone survey reminder gets its own follow-up thread; failed follow-up retries without losing the job',async()=>{
+ const h=harness();try{
+  await h.sendRaisedSurveyReminder('p2-tower-999','US/DFW/Anna/Walmart-6963',h.now(),null,'<@U0BUG9BS6Q3> survey tower 999');
+  assert.equal(h.calls[0].payload.thread_ts,undefined);const job=h.db.prepare('SELECT * FROM tower_survey_followups').get();assert.equal(job.parent_ts,'1700000000.000001');
+  await h.sendRaisedSurveyReminder('p2-tower-999','US/DFW/Anna/Walmart-6963',h.now(),null,'duplicate');assert.equal(h.calls.length,1);
+  h.advance(24*60*60_000);h.fail('chat.postMessage');await assert.rejects(h.sendDueSurveyFollowups());assert.equal((await h.surveyFollowupStatus()).pending,1);
+  h.fail('');assert.equal(await h.sendDueSurveyFollowups(),1);assert.equal(h.calls.at(-1).payload.thread_ts,job.parent_ts);
+  assert.equal(await h.sendDueSurveyFollowups(),0);
+ }finally{h.db.close()}
+});
+
+test('unmatched, older, and later lowering cycles keep the standalone alert; thread delivery errors stay pending',async()=>{
+ const h=harness();try{
+  const before=h.now()-1000;await h.postThenConfirm(request());h.advance(1000);
+  assert.equal(await h.sendLoweredNoticeInRequestThread(body.towerId,before,'old event'),false);
+  assert.equal(await h.sendLoweredNoticeInRequestThread('p2-tower-999',h.now(),'other tower'),false);
+  h.fail('chat.postMessage');await assert.rejects(h.sendLoweredNoticeInRequestThread(body.towerId,h.now(),'lowered'));
+  assert.equal(h.db.prepare('SELECT lowered_at FROM tower_lowering_threads').get().lowered_at,null);
+  h.fail('');const at=h.now();assert.equal(await h.sendLoweredNoticeInRequestThread(body.towerId,at,'lowered'),true);
+  const count=h.calls.length;assert.equal(await h.sendLoweredNoticeInRequestThread(body.towerId,at,'lowered'),true);assert.equal(h.calls.length,count);
+  assert.equal(await h.sendLoweredNoticeInRequestThread(body.towerId,at+1000,'later cycle'),false);
+  await h.checkTowerAlerts([{tower:'p2-tower-999',site:'US/DFW/Anna/Walmart-6963',lowered:true,at}]);
+  assert.equal(h.calls.at(-1).payload.thread_ts,undefined);assert.match(h.calls.at(-1).payload.text,/Tower 999/);
+ }finally{h.db.close()}
+});
