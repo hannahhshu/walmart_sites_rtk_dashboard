@@ -1,0 +1,90 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1791907539877,
+      "tag": "0000_young_harrier",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1792007152992,
+      "tag": "0001_anna_position_demo",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792183220610,
+      "tag": "0002_remove_anna_position_demo",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1792604573363,
+      "tag": "0003_tower_alert_monitor",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1792613700042,
+      "tag": "0004_editable_rtk_local_ip",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1793225054144,
+      "tag": "0005_editable_rtk_computer_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793384941814,
+      "tag": "0006_slack_lock_code_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1793387403114,
+      "tag": "0007_tower_lowering_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1793388000735,
+      "tag": "0008_tower_survey_followups",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1793752296250,
+      "tag": "0009_ntrip_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793755003818,
+      "tag": "0010_dashboard_editor_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1793813730672,
+      "tag": "0011_lowering_request_cancellation",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "d1": "DB",
+  "r2": null,
+  "capabilities": ["mcp"],
+  "project_id": "appgprj_6ac827215f108191baf66db2fb884610",
+  "plugins": [
+    {
+      "id": "plugin_asdk_app_6a95f3aa16f881918644b64c4473e83d",
+      "connector_ids": ["asdk_app_6a95f3aa16f881918644b64c4473e83d"]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "asdk_app_6a95f3aa16f881918644b64c4473e83d",
+      "action_selection_mode": "read_only"
+    }
+  ]
+}

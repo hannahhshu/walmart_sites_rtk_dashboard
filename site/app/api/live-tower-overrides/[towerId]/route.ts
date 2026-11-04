@@ -1,0 +1,116 @@
+import { env } from "cloudflare:workers";
+import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { hasDashboardEditAccess } from "@/lib/dashboard-editors";
+import { isIP } from "node:net";
+
+const ALLOWED_FIELDS = new Set(["lockCode", "networkSwitch", "rtkStatus", "rtkLocalIp"]);
+const VALID_RTK_STATUSES = new Set(["Active", "In progress", "Down"]);
+
+type RouteContext = { params: Promise<{ towerId: string }> };
+
+export async function PATCH(request: Request, context: RouteContext) {
+  const origin = request.headers.get("origin");
+  if (!origin || origin !== new URL(request.url).origin) {
+    return Response.json(
+      { error: "This request must come from the Site." },
+      { status: 403, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  const user = await getChatGPTUser();
+  if (!user) {
+    return Response.json(
+      { error: "Sign in to edit dashboard data." },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (!await hasDashboardEditAccess(user.email)) {
+    return Response.json(
+      { error: "You do not have permission to edit dashboard data." },
+      { status: 403, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (!env.DB) {
+    return Response.json(
+      { error: "Dashboard storage is not available." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  const { towerId } = await context.params;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(towerId)) {
+    return Response.json({ error: "Invalid tower ID." }, { status: 400 });
+  }
+
+  let input: unknown;
+  try {
+    input = await request.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return Response.json({ error: "Invalid update body." }, { status: 400 });
+  }
+
+  const values = input as Record<string, unknown>;
+  const fields = Object.keys(values);
+  if (!fields.length || fields.some((field) => !ALLOWED_FIELDS.has(field))) {
+    return Response.json({ error: "Only lock code, network switch, RTK local IP, and RTK status can be edited." }, { status: 400 });
+  }
+
+  let lockCode: string | null = null;
+  let networkSwitch: string | null = null;
+  let rtkStatus: string | null = null;
+  let rtkLocalIp: string | null = null;
+  if (Object.hasOwn(values, "rtkLocalIp")) {
+    if (typeof values.rtkLocalIp !== "string" || values.rtkLocalIp.length > 45 ||
+        (values.rtkLocalIp.trim() !== "" && !isIP(values.rtkLocalIp.trim()))) {
+      return Response.json({ error: "Enter a valid IPv4 or IPv6 address, or leave it blank to clear it." }, { status: 400 });
+    }
+    rtkLocalIp = values.rtkLocalIp.trim();
+  }
+  if (Object.hasOwn(values, "lockCode")) {
+    if (typeof values.lockCode !== "string" || values.lockCode.length > 128) {
+      return Response.json({ error: "Lock code must be 128 characters or fewer." }, { status: 400 });
+    }
+    lockCode = values.lockCode.trim();
+  }
+  if (Object.hasOwn(values, "networkSwitch")) {
+    if (typeof values.networkSwitch !== "string" || values.networkSwitch.length > 200) {
+      return Response.json({ error: "Network switch must be 200 characters or fewer." }, { status: 400 });
+    }
+    networkSwitch = values.networkSwitch.trim();
+  }
+  if (Object.hasOwn(values, "rtkStatus")) {
+    if (typeof values.rtkStatus !== "string" || !VALID_RTK_STATUSES.has(values.rtkStatus)) {
+      return Response.json({ error: "Invalid RTK status." }, { status: 400 });
+    }
+    rtkStatus = values.rtkStatus;
+  }
+
+  await env.DB.prepare(`
+    INSERT INTO tower_overrides (tower_id, lock_code, network_switch, rtk_status, rtk_local_ip, updated_at)
+    VALUES (?1, ?2, ?3, ?4, ?8, CURRENT_TIMESTAMP)
+    ON CONFLICT(tower_id) DO UPDATE SET
+      lock_code = CASE WHEN ?5 = 1 THEN excluded.lock_code ELSE tower_overrides.lock_code END,
+      network_switch = CASE WHEN ?6 = 1 THEN excluded.network_switch ELSE tower_overrides.network_switch END,
+      rtk_status = CASE WHEN ?7 = 1 THEN excluded.rtk_status ELSE tower_overrides.rtk_status END,
+      rtk_local_ip = CASE WHEN ?9 = 1 THEN excluded.rtk_local_ip ELSE tower_overrides.rtk_local_ip END,
+      updated_at = CURRENT_TIMESTAMP
+  `).bind(
+    towerId,
+    lockCode,
+    networkSwitch,
+    rtkStatus,
+    Object.hasOwn(values, "lockCode") ? 1 : 0,
+    Object.hasOwn(values, "networkSwitch") ? 1 : 0,
+    Object.hasOwn(values, "rtkStatus") ? 1 : 0,
+    rtkLocalIp,
+    Object.hasOwn(values, "rtkLocalIp") ? 1 : 0,
+  ).run();
+
+  return Response.json(
+    { saved: true, towerId },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}

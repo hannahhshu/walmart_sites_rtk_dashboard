@@ -1,0 +1,84 @@
+# Operations and deployment runbook
+
+Use the current published Site for operational checks. Local fixtures do not show live database or Snowflake state. Read [the architecture](architecture.md) for the timing and permission boundaries.
+
+## Add an editor
+
+An original access manager opens **Add editor** beside the dashboard title, enters the colleague's `@flyzipline.com` email, and submits. The server saves the grant and audit record in D1. The new editor signs in with that email and refreshes the page. Added editors can edit fields but cannot add editors or approve NTRIP release. The compact dialog and its controls are hidden from accounts without access-management permission; the API also enforces it.
+
+There is no remove-editor interface in this version. Revocation of baseline editors requires an authorized source change; revocation of added grants requires an authorized database operation. Do not grant additional management rights merely to work around a field-editing issue.
+
+## Confirm or cancel a request
+
+The Slack URL button opens the exact request in the dashboard. Verify the tower and site. An NTRIP approver confirms only after the connection has actually been disabled. Confirmation releases the code into the stored request thread, provided cleanup is healthy.
+
+To cancel, the requester or an editor selects **Cancel request**, reviews the dialog, and confirms. It deletes the original bot message and removes the pending approval. Cancellation is unavailable after release starts or lowering has been recorded. Older requests without a stored owner email require an editor. A failed cancellation blocks approval; retry the cancellation rather than creating a replacement code release.
+
+The bot does not physically lower a tower, disable NTRIP, or restore it after cancellation.
+
+## Change NTRIP approvers
+
+The group mention is `dfw-gsso-oncall`, but authorization is an explicit temporary list in `site/lib/ntrip-access.ts`. Check the intended human membership before changing it. Update the list, permission tests, and handoff documentation; publish through Sites. Adding someone as an editor does not make them an NTRIP approver. Do not authorize by display name, client-supplied Slack handle, or mere visibility of a Slack message.
+
+## Read health without sending messages
+
+As the Site owner, use `get_tower_alert_status` and `get_lock_code_cleanup_status`. These are read-only. Check `checkedAt`, `lastError`, `source`, stale-data status, and `requesterMentions`. Do not run observation submission or cleanup merely to answer a status question.
+
+The safe recurring tower workflow is:
+
+1. Call `get_tower_monitor_query`.
+2. Execute its exact read-only SQL using the cloud task's native Snowflake connection.
+3. Forward the complete unmodified query result JSON to `submit_tower_observations` as `snowflake_result`.
+4. Read `get_tower_alert_status`. Verify the query ID, advanced check time, `source = cloud-observations`, and no error.
+
+The separate hourly cleanup job calls `cleanup_expired_tower_lock_codes`. It deletes expired stored code-reply IDs, not request parents. It has no Snowflake dependency. Keep healthy unchanged runs quiet and surface failed or blocked runs. Do not create a duplicate job when checking an existing one.
+
+## Troubleshooting
+
+| Symptom | Check and response |
+| --- | --- |
+| Dashboard works but cloud MCP says `binding_unavailable` | Use the cloud task's own Snowflake tool and submit observations. Preserve Worker request-context binding propagation. Reconnecting cannot repair a missing runtime binding. |
+| New requester is named rather than pinged | Read `requesterMentions`. Verify installed bot permissions `users:read.email` and supporting `users:read`, workspace identity, and approved installation. The last check on November 4, 2026 still returned `missing_scope`; verified fallbacks remain active. Do not assume configured scopes are installed. |
+| Slack says `channel_not_found` / `not_in_channel` | Confirm the stored bot is the RTK Survery app in the intended workspace and is a member of the existing private alerts channel. Do not replace the channel ID with an unverified name. |
+| Code is withheld | Read cleanup health, request status, and whether a code is actually saved. A cleanup check must have succeeded within 90 minutes. Do not bypass the guard. |
+| Approval or code delivery is uncertain | Inspect the named Slack thread without logging its code. Reconcile saved message references through an authorized recovery action. Do not automatically repost. |
+| Cancellation failed | Retry deletion of the same stored parent. Approval remains blocked. Do not remove the tombstone or reset status to pending just to make confirmation available. |
+| No lowering/survey message yet | Check enabled hourly job, last successful submission, source freshness, observed transition timestamps, and notification markers. Thirty minutes is an evidence interval, not a guarantee of a notification exactly 30 minutes later. |
+| Sites appear missing just after publication | Refresh the dashboard after the update has propagated. Inspect source/auth errors; do not clear saved state or substitute empty/legacy snapshots for a failed query. |
+| Local preview has no live data or cannot approve | Local credentials and D1 are separate. The development identity is not a production editor/approver. Use tests or isolated synthetic previews rather than adding it to production access lists. |
+
+## Local development and checks
+
+Run from `site/` with Node.js 22.13 or newer:
+
+```sh
+npm run install:ci
+node --test test/*.test.mjs
+node node_modules/typescript/bin/tsc --noEmit --incremental false
+npm run build
+npm run dev
+```
+
+Use one dependency installer at a time. Preserve the supplied lockfile and host package settings. No runtime secrets are in this repository; source-only tests use fixtures.
+
+After a build creates `dist/server/wrangler.json`, apply only pending migrations to the local preview database, in order, using the real filenames:
+
+```sh
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0011_lowering_request_cancellation.sql
+```
+
+This example applies only migration 0011. A fresh database needs all prior migrations first; an existing database must not replay applied migrations. Use `.wrangler/state`, not its internal `v3` subdirectory. Production migrations are applied by Sites publication, not this local command.
+
+## Publish a reviewed change
+
+GitHub pushes do not publish this Site. A maintainer needs the Sites plugin and appropriate Site access in addition to GitHub access.
+
+1. Read the installed Sites skill. Locate project `appgprj_6ac827215f108191baf66db2fb884610`, inspect its current publication and sharing, and open its source using the supported helper and short-lived repository credential.
+2. Apply the reviewed changes from `site/` to that current Sites checkout. Reconcile any changes made since this snapshot; do not overwrite a newer app or database history wholesale. Preserve the project ID, connector declarations, `DB` binding, and current audience.
+3. Run the relevant tests, TypeScript check, and build. For database changes, generate and inspect an additive migration before the build. Do not edit applied migrations.
+4. Package using the Sites source helper from the Sites checkout. Keep credentials in memory and pass them only through stdin. Keep build archives outside the source checkout or in its ignored output directory.
+5. Save the exact pushed source SHA and its matching archive, then deploy that saved version using the operation appropriate to the existing audience. Poll the returned deployment ID until it succeeds or fails.
+6. Verify the deployed URL and relevant read-only health checks. Use a named, explicitly authorized live request if end-to-end Slack testing is needed. Never approve a real NTRIP confirmation just to test code.
+7. Update GitHub with the final reviewed source and documentation, including its new provenance. Runtime D1 state and secrets remain separate.
+
+Use the Sites skill's supported recovery flow on a failed publish. An earlier migration may already have applied even if deployment failed. Do not blindly redeploy an old schema or reset state. A rollback must use a compatible saved version and preserve runtime data.
