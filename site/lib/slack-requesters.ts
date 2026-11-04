@@ -21,6 +21,7 @@ const REQUESTER_IDS: Readonly<Record<string, string>> = Object.freeze({
   "justin.barlage@flyzipline.com": "U0BLVJCGWFK",
   "hannah.shu@flyzipline.com": "U0BUG9BS6Q3",
   "nestor.arteaga@flyzipline.com": "U0AQBGN6ENR",
+  "jason.proud@flyzipline.com": "U0BKBFHLB0B",
 });
 
 export function requesterSlackId(email: string | null | undefined): string | undefined {

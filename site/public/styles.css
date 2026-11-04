@@ -485,6 +485,11 @@ html[data-theme=dark] .table-wrap tbody tr.site-group-start td{border-top-color:
 
 .lowering-request-placeholder{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .ntrip-approval{display:flex;flex-direction:column;align-items:center;gap:6px;border-top:1px solid var(--border);padding-top:8px;max-width:100%;overflow-wrap:anywhere}
+.slack-request-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;line-height:1.3;text-decoration:none;transition:background .15s,border-color .15s}
+.slack-request-link:hover{background:var(--surface-raised);border-color:var(--brand);text-decoration:none}
+.slack-request-link:focus-visible{outline:2px solid #7351df;outline-offset:2px}
+.slack-logo{width:17px;height:17px;flex:none}
+.slack-link-arrow{color:#8d849c;font-size:14px}
 .ntrip-linked-request{border:1px solid var(--brand);border-radius:10px;background:var(--surface);padding:18px;margin:12px 0;overflow-wrap:anywhere}
 .ntrip-linked-request h2{font-size:18px;margin:0 0 8px}
 .ntrip-linked-request p{line-height:1.5}

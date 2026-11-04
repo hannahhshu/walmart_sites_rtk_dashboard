@@ -187,6 +187,58 @@ function harness() {
 const body={towerId:'p2-tower-264',siteName:'/USA/DFW/Anna/Walmart-6963'};
 const request=(value=body,origin='https://site.test')=>new Request('https://site.test/api/tower-lowering-requests',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(value)});
 
+test('only Active RTK status can start a request, including when a stale browser still shows Active',async()=>{
+ const h=harness();try{
+  for(const status of ['Down','In progress','Choose','', 'Unknown']){
+   h.db.prepare('INSERT OR REPLACE INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run(body.towerId,status,'test');
+   assert.equal((await h.post(request())).status,409);
+  }
+  assert.equal(h.calls.length,0);assert.equal(h.lookups.length,0);
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_ntrip_approvals').get().n,0);
+  h.db.prepare("UPDATE tower_overrides SET rtk_status='Active' WHERE tower_id=?").run(body.towerId);
+  assert.equal((await h.post(request())).status,200);assert.equal(h.calls.length,1);
+  h.db.prepare("UPDATE tower_overrides SET rtk_status='Down' WHERE tower_id=?").run(body.towerId);
+  assert.equal((await h.post(request())).status,409);assert.equal(h.calls.length,1);
+ }finally{h.db.close()}
+});
+
+test('status changes do not strand an existing request: authorized confirmation and cancellation remain available',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const first=await(await h.post(request())).json();
+  h.db.prepare("UPDATE tower_overrides SET rtk_status='In progress' WHERE tower_id=?").run(body.towerId);
+  assert.equal((await h.confirm(confirmationRequest(first.parentTs))).status,200);
+  h.db.prepare("UPDATE tower_overrides SET rtk_status='Active' WHERE tower_id=?").run(body.towerId);
+  const second=await(await h.post(request())).json();
+  h.db.prepare("UPDATE tower_overrides SET rtk_status='Down' WHERE tower_id=?").run(body.towerId);
+  assert.equal((await h.cancel(cancellationRequest(second.parentTs))).status,200);
+ }finally{h.db.close()}
+});
+
+test('lowering request UI hides the button for every non-Active status and while status is saving',()=>{
+ const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const functions=source.slice(source.indexOf('function canRequestTowerLowering('),source.indexOf('\nasync function cancelLoweringRequest(',source.indexOf('function canRequestTowerLowering(')));
+ const context=vm.createContext({ntripRequests:[],pendingUnits:new Set(),pendingLoweringRequests:new Set(),pendingNtripConfirmations:new Set(),pendingLoweringCancellations:new Set(),canConfirmNtrip:true,escapeHtml:value=>String(value)});
+ vm.runInContext(functions,context);
+ const site={id:'tower',towerId:body.towerId,units:[{id:'unit',status:'Active'}]};
+ assert.match(context.loweringControls(site),/class="lowering-request-button"/);
+ for(const status of ['Down','In progress','Choose','',undefined,'Unknown']){
+  site.units[0].status=status;assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"/);
+ }
+ site.units[0].status='Active';context.pendingUnits.add('unit');
+ assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"/);
+ context.pendingUnits.clear();assert.match(context.loweringControls(site),/class="lowering-request-button"/);
+ site.units[0].status='Down';context.ntripRequests.push({towerId:body.towerId,parentTs:'1700000000.000001',requester:'Viewer',createdAt:0,status:'pending',canCancel:true});
+ const html=context.loweringControls(site);assert.doesNotMatch(html,/class="lowering-request-button"/);assert.match(html,/Confirm NTRIP disabled/);assert.match(html,/Cancel request/);
+});
+
+test('Jason is mentioned using his verified Slack ID even while email lookup lacks approval',async()=>{
+ const h=harness();try{
+  h.signInAs('jason.proud@flyzipline.com');h.fail('users.lookupByEmail');
+  assert.equal((await h.post(request())).status,200);
+  assert.match(h.calls[0].payload.text,/Requested by: <@U0BKBFHLB0B>/);
+ }finally{h.db.close()}
+});
+
 test('anonymous, cross-origin, malformed and client-supplied code requests never reach Slack',async()=>{
  const h=harness();try{assert.equal((await h.postThenConfirm(request(body,'https://elsewhere.test'))).status,403);for(const input of [null,[],{...body,towerId:'bad'},{...body,siteName:'Anna'},{...body,requester:'fake'},{...body,lockCode:'injected'}])assert.equal((await h.postThenConfirm(request(input))).status,400);h.anonymous();assert.equal((await h.postThenConfirm(request())).status,401);assert.equal(h.calls.length,0);}finally{h.db.close()}
 });

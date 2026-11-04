@@ -972,7 +972,7 @@ sitesBody.addEventListener('click', event => {
 
 async function sendLoweringRequest(site) {
   const towerId = site.towerId;
-  if (!towerId || pendingLoweringRequests.has(towerId)) return;
+  if (!towerId || !canRequestTowerLowering(site) || pendingLoweringRequests.has(towerId)) return;
   pendingLoweringRequests.add(towerId);
   render();
   try {
@@ -1026,9 +1026,18 @@ document.addEventListener('click', event => {
   if (button) confirmNtrip(button.dataset.parentTs);
 });
 
+function canRequestTowerLowering(site) {
+  return site.units?.length > 0 && site.units.every(unit => unit.status === 'Active' && !pendingUnits.has(unit.id));
+}
+
 function loweringControls(site) {
   const approvals = ntripRequests.filter(item => item.towerId === site.towerId);
-  return `<div class="lowering-request-placeholder"><button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${pendingLoweringRequests.has(site.towerId) ? 'disabled' : ''}>${pendingLoweringRequests.has(site.towerId) ? 'Sending…' : 'Request Tower Lowering'}</button><span class="muted-text">Code held for NTRIP confirmation</span>${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">View request in Slack</a></div>`).join('')}</div>`;
+  const requestButton = canRequestTowerLowering(site) ? `<button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${pendingLoweringRequests.has(site.towerId) ? 'disabled' : ''}>${pendingLoweringRequests.has(site.towerId) ? 'Sending…' : 'Request Tower Lowering'}</button><span class="muted-text">Code held for NTRIP confirmation</span>` : '';
+  return `<div class="lowering-request-placeholder">${requestButton}${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a class="slack-request-link" href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View in Slack</span><span class="slack-link-arrow" aria-hidden="true">↗</span></a></div>`).join('')}</div>`;
+}
+
+function slackLogo() {
+  return '<svg class="slack-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="#36C5F0" d="M5.1 14.6a2.4 2.4 0 1 1-2.4-2.4h2.4zm1.2 0a2.4 2.4 0 0 1 4.8 0v6.7a2.4 2.4 0 0 1-4.8 0z"/><path fill="#2EB67D" d="M9.4 5.1A2.4 2.4 0 1 1 11.8 2.7v2.4zm0 1.2a2.4 2.4 0 0 1 0 4.8H2.7a2.4 2.4 0 0 1 0-4.8z"/><path fill="#ECB22E" d="M18.9 9.4a2.4 2.4 0 1 1 2.4 2.4h-2.4zm-1.2 0a2.4 2.4 0 0 1-4.8 0V2.7a2.4 2.4 0 0 1 4.8 0z"/><path fill="#E01E5A" d="M14.6 18.9a2.4 2.4 0 1 1-2.4 2.4v-2.4zm0-1.2a2.4 2.4 0 0 1 0-4.8h6.7a2.4 2.4 0 0 1 0 4.8z"/></svg>';
 }
 
 function ntripRequestActions(item) {

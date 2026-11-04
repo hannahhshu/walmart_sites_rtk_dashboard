@@ -1,6 +1,7 @@
 import { getChatGPTUser } from "@/app/chatgpt-auth";
 import { sendLoweringThread } from "@/lib/slack-lock-codes";
 import { resolveRequesterSlackId } from "@/lib/slack-requesters";
+import { env } from "cloudflare:workers";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,13 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (!env.DB) return json({ error: "Dashboard storage is not available." }, 503);
+    const tower = await env.DB.prepare("SELECT rtk_status FROM tower_overrides WHERE tower_id = ?")
+      .bind(input.towerId).first<{ rtk_status: string | null }>();
+    // Towers without an override use the dashboard's existing Active default.
+    if ((tower?.rtk_status ?? "Active") !== "Active") {
+      return json({ error: "Tower lowering can only be requested when RTK status is Active. Refresh the dashboard to see the latest status." }, 409);
+    }
     const requester = user.displayName.replace(/[\r\n\x00-\x1f]/g, " ").slice(0, 200);
     // Use only the platform-authenticated email, never a client-supplied handle.
     const requesterId = await resolveRequesterSlackId(user.email);

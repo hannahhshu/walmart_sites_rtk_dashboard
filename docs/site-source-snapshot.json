@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-04",
-  "publishedVersion": 63,
-  "sourceCommit": "a282c704087fa26104254b1ae459977aeb4a1e39",
+  "publishedVersion": 64,
+  "sourceCommit": "6effc1831e5a8347b7f4067c42003be6805be722",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -62,7 +62,7 @@
     },
     {
       "path": "app/api/tower-lowering-requests/route.ts",
-      "sha256": "573e83e7350c6cd0dc18296c4d7a2ad7a769698ea24fec83db7cefd6123b5072"
+      "sha256": "5783ee72915204e013173a936069021f9761190bbfae7b16f291e26030287228"
     },
     {
       "path": "app/chatgpt-auth.ts",
@@ -542,7 +542,7 @@
     },
     {
       "path": "lib/slack-requesters.ts",
-      "sha256": "a0dd7cdbe6b346f556f2d096ae483502f89dd59cf5c4c38df74686c6ea8b9416"
+      "sha256": "fc176a241d09fc47be3acca94e0562f64839d6696e373a2b89f60309f5faf703"
     },
     {
       "path": "lib/snowflake-result.ts",
@@ -582,7 +582,7 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "c0a2c4439157f2dc643dec1b48805b0633912a678995e773ce344c2da8b390f8"
+      "sha256": "7b849fa4eeeb6e9c7f0af40c542c5572ffa7a79ceb2467b5b75bfdb48ef8c21f"
     },
     {
       "path": "public/dashboard.html",
@@ -602,7 +602,7 @@
     },
     {
       "path": "public/styles.css",
-      "sha256": "4bb291bc71241201edf4be1bb684ac494de134de11c89a373105d2270371b715"
+      "sha256": "b8507fb6dbc797dc4424601624f75bba801f734213133b66e95a9ef6c4adf125"
     },
     {
       "path": "public/window.svg",
@@ -670,7 +670,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "0446100780d1ca35fd9037daa0bcc9c610073da139b563ef4a01a84639cc1f23"
+      "sha256": "5623b4f80ffbe81140ce5c3f2e515452845cde939d333ba51a9406bcfabd1f32"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",

@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 4, 2026**, at Sites version **63**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 4, 2026**, at Sites version **64**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -58,3 +58,7 @@ The repository's `AGENTS.md` supplies persistent project instructions; see [Open
 > Read AGENTS.md and the handoff/runbook. Implement [specific change] in the current Site app, preserve existing permissions and monitor state, run the relevant checks, and tell me what needs publication. If I request a live update, reconcile the current published source and use the existing Sites project.
 
 Update these documents with the actual resulting behavior when a feature changes. Keep proposals and unimplemented features separate from working behavior.
+
+## Version 64 update
+
+New lowering requests require Active RTK status in both the UI and server. Status saves temporarily hide the request button. Existing approvals and cancellations remain available after a status change. Request links now include a Slack icon. Jason Proud has a verified Slack ID fallback; automatic lookup for everyone still requires workspace approval and reinstall of the configured user-profile scopes.
