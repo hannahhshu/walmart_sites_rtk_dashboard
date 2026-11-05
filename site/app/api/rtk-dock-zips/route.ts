@@ -13,10 +13,14 @@ export const RTK_DOCK_ZIPS_SQL = `WITH rtk_towers AS (
 ${RTK_TOWERS_SQL}
 ), latest_dock_tower AS (
 ${LATEST_DOCK_TOWERS_SQL}
+), scoped_docks AS (
+  SELECT d.* FROM latest_dock_tower d
+  JOIN rtk_towers t ON t.TOWER_ID = d.TOWER_ID
 ), latest_zip_per_dock AS (
   SELECT sc.DOCK_ID, sc.ZIP_ID, sc.TIME_BUCKET_UTC
   FROM BIZ.DBT.FCT_P2_SITE_CAPACITY sc
   WHERE sc.ZIP_ID IS NOT NULL AND sc.DOCK_ID IS NOT NULL
+    AND sc.DOCK_ID IN (SELECT DOCK_ID FROM scoped_docks)
   QUALIFY ROW_NUMBER() OVER (
     PARTITION BY sc.DOCK_ID ORDER BY sc.TIME_BUCKET_UTC DESC, sc.ZIP_ID ASC
   ) = 1
@@ -30,6 +34,8 @@ ${LATEST_DOCK_TOWERS_SQL}
     "log_ts" AS LOWERED_STATUS_TS
   FROM TELEMETRY_SERVICE.ARCHIVE.DOCK_STATUS
   WHERE "log_ts" >= DATEADD('hour', -6, CURRENT_TIMESTAMP())
+    AND "asset_id" IN (SELECT DOCK_ID FROM scoped_docks)
+    AND "is_lowered_status.is_lowered" IS NOT NULL
   QUALIFY ROW_NUMBER() OVER (
     PARTITION BY "asset_id" ORDER BY "log_ts" DESC
   ) = 1
@@ -46,7 +52,7 @@ SELECT
   dls.OCCUPYING_ZIP_ID,
   dls.LOWERED_STATUS_TS
 FROM rtk_towers rt
-LEFT JOIN latest_dock_tower dt ON rt.TOWER_ID = dt.TOWER_ID
+LEFT JOIN scoped_docks dt ON rt.TOWER_ID = dt.TOWER_ID
 LEFT JOIN latest_zip_per_dock lz ON dt.DOCK_ID = lz.DOCK_ID
 LEFT JOIN dock_lowered_status dls ON dt.DOCK_ID = dls.DOCK_ID
 ORDER BY rt.SITE_NAME, rt.TOWER_ID, dt.DOCK_ID

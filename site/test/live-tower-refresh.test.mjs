@@ -36,3 +36,22 @@ test('one supplied computer name is shared by all towers at a site and Dallas st
  const towers=await refresh(rows);
  assert.deepEqual(towers.map(t=>t.rtkComputerName),['rtk-access-anna','rtk-access-anna','rtk-access-dfw2427','rtk-access-dfw2667']);
 });
+
+test('missing current telemetry clears old positions without copying a neighboring tower dock',async()=>{
+ const towers=await refresh([
+  {TOWER_ID:'p2-tower-264',SITE_NAME:'US/DFW/Anna/Walmart-6963',DOCK_ID:'p2-dock-476',IS_LOWERED:false,LOWERED_STATUS_TS:'2026-11-05T16:59:00Z'},
+  {TOWER_ID:'p2-tower-265',SITE_NAME:'US/DFW/Anna/Walmart-6963',DOCK_ID:null,IS_LOWERED:null},
+ ],[{id:'saved-265',towerId:'p2-tower-265',towerPosition:'Raised',units:[]}]);
+ assert.deepEqual(towers[0].dockIds,['p2-dock-476']);assert.equal(towers[0].towerPosition,'Raised');
+ assert.equal(towers[0].positionObservedAt,'2026-11-05T16:59:00.000Z');
+ assert.deepEqual(towers[1].dockIds,[]);assert.equal(towers[1].towerPosition,'Choose');assert.equal(towers[1].positionObservedAt,null);
+});
+
+test('position follows the newest non-null reading across the towers own docks',async()=>{
+ const [tower]=await refresh([
+  {TOWER_ID:'p2-tower-264',SITE_NAME:'US/DFW/Anna/Walmart-6963',DOCK_ID:'p2-dock-476',IS_LOWERED:true,LOWERED_STATUS_TS:'2026-11-05T17:00:00Z'},
+  {TOWER_ID:'p2-tower-264',SITE_NAME:'US/DFW/Anna/Walmart-6963',DOCK_ID:'p2-dock-478',IS_LOWERED:false,LOWERED_STATUS_TS:'2026-11-05T16:59:00Z'},
+  {TOWER_ID:'p2-tower-264',SITE_NAME:'US/DFW/Anna/Walmart-6963',DOCK_ID:'p2-dock-479',IS_LOWERED:null},
+ ]);
+ assert.equal(tower.towerPosition,'Lowered');assert.equal(tower.positionObservedAt,'2026-11-05T17:00:00.000Z');
+});

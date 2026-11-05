@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-05",
-  "publishedVersion": 65,
-  "sourceCommit": "6f9ab86091bcb31f7bea93e0bc9c2718d2e1ae92",
+  "publishedVersion": 66,
+  "sourceCommit": "2ce4a20139a6287a42f73a35e3f2b49de4a4bdea",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -21,10 +21,6 @@
       "sha256": "0946fa34aa29650d5d6051c3e32d0869c22df8d26635bb086e43c35b0d866d66"
     },
     {
-      "path": "README.md",
-      "sha256": "2d3c31a7a708064405f76b23101548b7eb51457c71d494b55c61b4ed6b77c642"
-    },
-    {
       "path": "app/api/dashboard-editors/route.ts",
       "sha256": "2f89c3e860a7f6f0189bf6664f0b35dae6fbd40f960b6bf986c5eb0395b05b79"
     },
@@ -42,7 +38,7 @@
     },
     {
       "path": "app/api/rtk-dock-zips/route.ts",
-      "sha256": "1796ec7abe2b0f48c1462a18b5c4c629bbd7c77d2ed36beba3599272e3191395"
+      "sha256": "d51ff8d14ae139bd22d6a2bfe5c64251c27cd5084046a26e9fb23703f2873826"
     },
     {
       "path": "app/api/sites/[id]/route.ts",
@@ -373,6 +369,10 @@
       "sha256": "5e2e932b0710363106e8904a402ee1b16259755bf2803bfca36da4a5babc56ec"
     },
     {
+      "path": "docs/dock-position-data.md",
+      "sha256": "e5ed42b692fa3d5965a1a98988e9319f0aa478f701de64ca88186288f00fcdfd"
+    },
+    {
       "path": "docs/slack-lock-code-cleanup.md",
       "sha256": "c7447a739182d4a0bfe8910064847abbc3af4082ded5c4ee5bb266d31f9d0d02"
     },
@@ -429,6 +429,10 @@
       "sha256": "f63b15490e4bfa6733cd7a613a6e5518345c2890d6a5ca22ee7a0c30bb65efd8"
     },
     {
+      "path": "drizzle/meta/_journal.json",
+      "sha256": "981c56fbabcce7c6bd2ffd4deb0d5ea619e5b08795a4273a6ea47bd42023d776"
+    },
+    {
       "path": "drizzle/meta/0000_snapshot.json",
       "sha256": "a4421c9c255c285ff1b598a0e69a738d2a35298a9176e8549ac97499e4fc8a3f"
     },
@@ -475,10 +479,6 @@
     {
       "path": "drizzle/meta/0011_snapshot.json",
       "sha256": "76bc95004005b4cd1c4d5a7a969f16a31e17c63004029e63b9db590fd4538482"
-    },
-    {
-      "path": "drizzle/meta/_journal.json",
-      "sha256": "981c56fbabcce7c6bd2ffd4deb0d5ea619e5b08795a4273a6ea47bd42023d776"
     },
     {
       "path": "eslint.config.mjs",
@@ -534,7 +534,7 @@
     },
     {
       "path": "lib/rtk-tower-sql.ts",
-      "sha256": "fe3ee6a2b178feedf342b715ba130ba95769802fd7fc4cb7b7f872a656a74504"
+      "sha256": "424975a34ea09ae7c049d6b02ea91129defa89783963aac85b0193106b1a5a85"
     },
     {
       "path": "lib/slack-lock-codes.ts",
@@ -582,7 +582,7 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "7b849fa4eeeb6e9c7f0af40c542c5572ffa7a79ceb2467b5b75bfdb48ef8c21f"
+      "sha256": "a16059535b7ffad1b19cf04004c780ee5401b0a94271fd7c3be1745fb7d7fa0c"
     },
     {
       "path": "public/dashboard.html",
@@ -602,11 +602,15 @@
     },
     {
       "path": "public/styles.css",
-      "sha256": "b8507fb6dbc797dc4424601624f75bba801f734213133b66e95a9ef6c4adf125"
+      "sha256": "08bac851ce1ec7a1a3cc907dc2890a10eef93029c79bdd390e25af5768856ae9"
     },
     {
       "path": "public/window.svg",
       "sha256": "d3cd4bf0c1123258fcc266409856e28c93d4fc1cf8476702225e17842900ca63"
+    },
+    {
+      "path": "README.md",
+      "sha256": "2d3c31a7a708064405f76b23101548b7eb51457c71d494b55c61b4ed6b77c642"
     },
     {
       "path": "scripts/build-verified.sh",
@@ -665,8 +669,12 @@
       "sha256": "fe992f65343f8eff2eec9ea542def124bbda1c7facd42fb66656910360df21e8"
     },
     {
+      "path": "test/dock-associations.test.mjs",
+      "sha256": "812190e89b3646b0f1cd309e939bf60e749bf6227acad3db767e5fb5d8a7d3ab"
+    },
+    {
       "path": "test/live-tower-refresh.test.mjs",
-      "sha256": "254a8494200dbd8dee0201adff93b278d76e3a90ba31515d44345a6793aa81a7"
+      "sha256": "0e296b9098d220b02dc622980165c0be2d2d7db869395cb32ed99ed34c089ec4"
     },
     {
       "path": "test/lowering-request.test.mjs",
@@ -689,12 +697,12 @@
       "sha256": "755d473a6eb4f384deb37066c554995d9af3d3eb1e5b566ee7fbbf80a9dda208"
     },
     {
-      "path": "vendor/shadcn-tailwind-4.13.0.LICENSE.md",
-      "sha256": "a14c2d6fb5ba9925cba04633226a3b93e6c5566ca6b550dbfaead7ab3fa93b24"
-    },
-    {
       "path": "vendor/shadcn-tailwind-4.13.0.css",
       "sha256": "f221d959e80b4738fba93b4b4f01472b11cccaf6043ba7f6f9376f6768dad28e"
+    },
+    {
+      "path": "vendor/shadcn-tailwind-4.13.0.LICENSE.md",
+      "sha256": "a14c2d6fb5ba9925cba04633226a3b93e6c5566ca6b550dbfaead7ab3fa93b24"
     },
     {
       "path": "vite.config.ts",

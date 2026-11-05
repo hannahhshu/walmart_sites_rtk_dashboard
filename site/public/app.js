@@ -406,7 +406,10 @@ function render() {
     const positionDot = position === 'Raised'
       ? '<span class="status-dot dot-active" aria-hidden="true"></span>'
       : position === 'Lowered' ? '<span class="status-dot dot-down" aria-hidden="true"></span>' : '';
-    return `<span class="position-readonly">${positionDot}${position}</span>`;
+    const detail = site.positionObservedAt
+      ? `Dock reading: ${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(site.positionObservedAt))}`
+      : site.dockIds?.length ? 'No recent dock position telemetry' : 'No assigned dock to read position';
+    return `<div class="tower-position-details"><span class="position-readonly">${positionDot}${position}</span><small class="muted-text">${escapeHtml(detail)}</small></div>`;
   };
 
   sitesBody.innerHTML = displayRows.map(({ site, dockId, zipId }, index) => {
@@ -468,7 +471,7 @@ function render() {
       : `<td class="tower-detail-cell-mobile" data-column="${column}" data-label="${label}">${content}</td>`;
     return `<tr class="${siteGroupStart ? 'site-group-start' : ''}">
       ${siteCell}${mobileSiteCell}${towerCell}${mobileTowerCell}
-      <td data-column="dock" data-label="Dock ID">${dockId ? `<span class="dock-id">${escapeHtml(dockId)}</span>` : '<span class="muted-text">Not recorded</span>'}</td>
+      <td data-column="dock" data-label="Dock ID">${dockId ? `<span class="dock-id">${escapeHtml(dockId)}</span>` : '<span class="muted-text">No dock assigned</span>'}</td>
       <td data-column="zip" data-label="ZIP ID"><div class="zip-list">${zipDisplay}</div></td>
       ${towerDetailCell('rtk-ip', 'RTK Local IP', rtkLocalIpDisplay)}
       ${towerDetailCell('switch', 'Network Switch', networkSwitches)}
@@ -639,8 +642,10 @@ async function refreshLiveDockZips(savedSites, liveTowerOverrides, rtkComputers 
       site.rtkLocalIpOverride = towerOverride.rtkLocalIp;
       site.units.forEach(unit => { unit.rtkLocalIp = towerOverride.rtkLocalIp; });
     }
-    const telemetryPosition = livePositionByTower.get(towerId)?.position;
-    if (telemetryPosition) site.towerPosition = telemetryPosition;
+    const telemetry = livePositionByTower.get(towerId);
+    // Never keep a saved position after its current dock or telemetry disappears.
+    site.towerPosition = telemetry?.position || 'Choose';
+    site.positionObservedAt = telemetry?.timestamp ? new Date(telemetry.timestamp).toISOString() : null;
     site.overrideTowerId = originalTowerId;
     site.dockZipIds = Object.fromEntries([...liveDocks].map(([dockId, data]) => [dockId, data.zipIds]));
     site.dockLastFlights = Object.fromEntries([...liveDocks].map(([dockId, data]) => [dockId, data.lastSeenUtc]));

@@ -15,12 +15,13 @@ WHERE cb.CLASSIFICATION = 'TOWER'
     OR ARRAY_TO_STRING(cb.INSTANCE_TAG_NAMES, ',') ILIKE '%zip rtk%'
   )`;
 
-// Rank all observations before joining to a tower so a cleared association
-// cannot resurrect an older non-null assignment.
-export const LATEST_DOCK_TOWERS_SQL = `SELECT dh.DOCK_ID, dh.TOWER_ID, dh.SITE_ID
-FROM BIZ.DBT_INTERMEDIATE.INT_DOCK_STATUS_HISTORY dh
-WHERE dh.DOCK_ID IS NOT NULL
-QUALIFY ROW_NUMBER() OVER (
-  PARTITION BY dh.DOCK_ID
-  ORDER BY dh.TIME_BUCKET DESC, dh.DBT_UPDATED_AT DESC, dh.TOWER_ID ASC NULLS FIRST
-) = 1`;
+// Use current bay assignments rather than resurrecting a dock from history.
+// A duplicated current dock assignment is ambiguous, so do not choose a tower.
+export const LATEST_DOCK_TOWERS_SQL = `SELECT
+  b.DOCK_ID, MAX(b.TOWER_ID) AS TOWER_ID, MAX(b.SITE_ID) AS SITE_ID
+FROM BIZ.DBT_STG.STG_OBS_V2__BAYS b
+WHERE b._FIVETRAN_ACTIVE = TRUE
+  AND COALESCE(b._FIVETRAN_DELETED, FALSE) = FALSE
+  AND b.DOCK_ID IS NOT NULL
+GROUP BY b.DOCK_ID
+HAVING COUNT(*) = 1`;

@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 5, 2026**, at Sites version **65**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 5, 2026**, at Sites version **66**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -66,3 +66,7 @@ New lowering requests require Active RTK status in both the UI and server. Statu
 ## Version 65 update
 
 Hourly monitoring remains enabled. Survey reminders and 24-hour completion follow-ups mention only @dfw-gsso-oncall. Lowered notices remain untagged and still post without any lowering request, regardless of dashboard RTK status. A full-cycle regression covers standalone lowering, the 30-minute raised interval, deduplication, and the GSSO follow-up.
+
+## Version 66: dock and position audit
+
+Dock association now uses unambiguous active OBS bay assignments for both dashboard and monitor. The query returned 38 RTK-tagged towers, 37 docks assigned to 19 towers, and position readings for all 19 dock-associated towers. The remaining 19 have no dock in the current source; they remain visible with an explicit reason and no inferred position. Removed the obsolete Kaufman dock-197 association, scoped latest-ZIP queries to the assigned docks, and added Dallas-time position timestamps. See [source audit and unresolved assets](../site/docs/dock-position-data.md).
