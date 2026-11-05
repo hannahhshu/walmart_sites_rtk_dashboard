@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-05",
-  "publishedVersion": 68,
-  "sourceCommit": "6b3431394b4b90542cfeaeb0f0ca40d4086c63de",
+  "publishedVersion": 69,
+  "sourceCommit": "3fedb01cddeb2841daf0d4771108564457b00164",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -74,7 +74,7 @@
     },
     {
       "path": "app/mcp/route.ts",
-      "sha256": "8165d92551818be17f49d09f8ce361c45aa297746509efa9986a86af97d2e116"
+      "sha256": "63ed6478f0e3e4e4b1213199adf2d49c5c67fbc53c327b2cda52c71eacd0cdcf"
     },
     {
       "path": "app/page.tsx",
@@ -366,7 +366,7 @@
     },
     {
       "path": "docs/cloud-tower-monitor.md",
-      "sha256": "5e2e932b0710363106e8904a402ee1b16259755bf2803bfca36da4a5babc56ec"
+      "sha256": "b34dd9ff1019b13d9e182298db0bfd6c48edbfcc8692aa5c1c764c9c12903543"
     },
     {
       "path": "docs/dock-position-data.md",
@@ -378,7 +378,11 @@
     },
     {
       "path": "docs/slack-lock-code-cleanup.md",
-      "sha256": "c7447a739182d4a0bfe8910064847abbc3af4082ded5c4ee5bb266d31f9d0d02"
+      "sha256": "69deeebe8243de8a28f062e1d04b04fd110877bbdc25065be5ccf21d12c56594"
+    },
+    {
+      "path": "docs/tower-cycle-threads.md",
+      "sha256": "c96ab080e4454179b3f97baa1a3d00b9542c84c0e1bf384585288f970224af8a"
     },
     {
       "path": "drizzle.config.ts",
@@ -546,7 +550,7 @@
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "f560fbaf1e6d47c1fd6d101fa7a999ffed7551d80c9e1779c71581f4ef033331"
+      "sha256": "b7ce9819e1ddc7499bf734fd1d475260dc646cef51fc36f46d0c906e082d738e"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -562,11 +566,11 @@
     },
     {
       "path": "lib/tower-monitor.ts",
-      "sha256": "00153e9c8173e3f3f5831a4ad0213a000cf8de7e22a76f16b4d036df8b5409d1"
+      "sha256": "c97a9aa53b7d6cf23a14a423bcdf9b75241dabcc14acd76eef4b17c55b3e7d42"
     },
     {
       "path": "lib/tower-observations.ts",
-      "sha256": "4037cb6ceece36c6e0b8631815847d102aa61ec2bbef2b366323f2985bf60adc"
+      "sha256": "2b20e1fd0d8186cd8d154b1df56395360aa96ec8434af37e7cb0e6962eb1d22d"
     },
     {
       "path": "lib/utils.ts",
@@ -686,7 +690,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "a5cc6ae81dd77c1b0ce003973f160430258c07d299a79f3e84ce5c24c40d4106"
+      "sha256": "fda37588d3fdad1a606bfd42c73767657cc18267931dde9ae960b286bcde4d87"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",
@@ -698,7 +702,7 @@
     },
     {
       "path": "test/tower-observations.test.mjs",
-      "sha256": "905908a249769e0eb20cfe484056ff9e9d34407702ee1dcfe47f67bf1d6b6a36"
+      "sha256": "ae72979b3d9886a56571cdf2e66d078a307d0f0ca700a51e3f4f0ed1c89f34d0"
     },
     {
       "path": "tsconfig.json",

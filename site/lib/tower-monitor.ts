@@ -3,7 +3,7 @@ import { connectorsForRequest } from "./connectors";
 import { connectorDiagnostics } from "./connector-context";
 import { TOWER_MONITOR_SQL } from "./tower-monitor-sql";
 import { requesterMentionStatus } from "./slack-requesters";
-import { sendLoweredNoticeInRequestThread, sendRaisedSurveyReminder, sendDueSurveyFollowups, surveyFollowupStatus } from "./slack-lock-codes";
+import { sendTowerLoweredNotice, sendRaisedSurveyReminder, sendDueSurveyFollowups, surveyFollowupStatus } from "./slack-lock-codes";
 
 import { decodeObservations, advanceTower, reminderDue, loweredNoticeDue, towerNotificationText, FRESH, type Observation, type Tower } from "./tower-observations";
 type State = { towers: Record<string, Tower>; checkedAt: number; lastError: string | null; lastQueryId?: string; source?: string };
@@ -72,8 +72,6 @@ export async function checkTowerAlerts(suppliedRows?: Observation[], queryId?: s
   const sent: string[] = [];
   const loweredSent: string[] = [];
   try {
-    const webhook = await env.SECRET_SLACK_WEBHOOK_URL?.get();
-    if (!webhook || !/^https:\/\/hooks\.slack\.com\//.test(webhook)) throw new Error("Slack connection is unavailable.");
     const surveyFollowupsSent = await sendDueSurveyFollowups();
     let rows = suppliedRows;
     if (!rows) {
@@ -103,10 +101,8 @@ export async function checkTowerAlerts(suppliedRows?: Observation[], queryId?: s
         const text = towerNotificationText(kind, id, t);
         if (kind === 'raised') {
           await sendRaisedSurveyReminder(id, t.site, t.raisedAt!, t.loweredNotifiedAt ?? null, text);
-        } else if (!await sendLoweredNoticeInRequestThread(id, t.pendingLoweredAt!, text)) {
-          const response = await fetch(webhook, { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text }), redirect: "manual", signal: AbortSignal.timeout(15_000) });
-          if (!response.ok || (await response.text()).trim() !== "ok") throw new Error(`Slack delivery failed (HTTP ${response.status}).`);
+        } else {
+          await sendTowerLoweredNotice(id, t.pendingLoweredAt!, text);
         }
         if (kind === 'lowered') {
           t.loweredNotifiedAt = t.pendingLoweredAt;

@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 5, 2026**, at Sites version **68**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 5, 2026**, at Sites version **69**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -34,7 +34,7 @@ There is also a disabled one-shot cloud verification task. It is not the recurri
 - Real Slack lowering requests with GSSO group and requester mentions; production messages no longer say they are tests.
 - Explicit dashboard NTRIP approval, code held until approval, once-only thread release, and hourly expiry cleanup.
 - Pending-request cancellation by requester or editor, with safe retries and cancellation tombstones. Older records without requester email are editor-only.
-- Threaded lowering notifications, an evidence-based raised reminder mentioning @dfw-gsso-oncall, standalone alerts when no valid request exists, and a one-time 24-hour follow-up.
+- One thread per lowering/resurvey cycle, including unrequested lowering; an evidence-based raised reminder and one-time 24-hour follow-up mentioning @rtk-resurveyors. NTRIP requests retain @dfw-gsso-oncall.
 
 ## Known limitations and unfinished work
 
@@ -42,7 +42,7 @@ There is also a disabled one-shot cloud verification task. It is not the recurri
 - Slack buttons open the dashboard. The bot does not listen to Slack confirmations, replies, or reactions. An immediate native Slack interaction flow would need a supported authenticated backend and Slack event/interaction configuration.
 - Hourly cloud jobs and archive latency delay detection. Code expiry is normally 3–4 hours, not an exact three-hour deletion guarantee.
 - Automatic requester directory matching was verified healthy after Slack admin approval and reinstall on November 4. The verified fallback map remains available for lookup failures.
-- Survey claiming, assignment buttons, completion parsing, and automatic closure are not implemented. The current follow-up asks @dfw-gsso-oncall for a human response and does not inspect it.
+- Survey claiming, assignment buttons, completion parsing, and automatic closure are not implemented. The current follow-up asks @rtk-resurveyors for a human response and does not inspect it.
 - There is no incident.io integration; that approach was abandoned.
 - Owner-only MCP authorization and schedules currently depend on Hannah. Transfer is not completed by copying source to another account.
 - Existing root-checkout uncommitted changes were deliberately excluded. The older prototype's committed files are retained at the root; its README is archived in [legacy-local-app.md](legacy-local-app.md).
@@ -78,3 +78,7 @@ New lowering requests require at least two identified RTK towers at the site, wi
 ## Version 68: visible disabled request buttons
 
 Ineligible sites keep grey disabled buttons labeled “Cannot request lowering”, with an explanation that all RTK towers at the site must be Active. Eligibility, server checks, existing approvals, and monitoring are unchanged. The affected 36 request/notification tests and production build pass; the grey state was verified in a read-only browser preview.
+
+## Version 69: survey group and cycle threads
+
+NTRIP requests continue to tag @dfw-gsso-oncall and the requester. Survey reminders and 24-hour follow-ups now tag only @rtk-resurveyors. Each lowering/resurvey cycle uses its request thread, or starts a thread with the lowered alert when no request exists. Later cycles start new threads. Existing queued follow-ups and monitor state are preserved; historical messages are not moved. See [cycle threading](../site/docs/tower-cycle-threads.md).

@@ -70,12 +70,12 @@ test('lowered notice survives raising and replay; successful delivery suppresses
   assert.equal(loweredNoticeDue(state,now+1000),true);
 });
 
-test('existing lowered state upgrades without losing raised timers and tags DFW GSSO on-call only for resurvey', () => {
+test('existing lowered state upgrades without losing raised timers and tags RTK Resurveyors only for resurvey', () => {
   const old={site:'US/DFW/Anna/Walmart-6963',lowered:true,at:now-60000,raisedAt:null,notified:false};
   const state=advanceTower(old,[observation(false,now)],now-60000,now);
   assert.equal(state.pendingLoweredAt,old.at);
   assert.equal(state.raisedAt,now);
-  assert.match(towerNotificationText('raised','p2-tower-264',{...state,at:now+DELAY}),/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);
+  assert.match(towerNotificationText('raised','p2-tower-264',{...state,at:now+DELAY}),/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);
   const baseline=advanceTower(undefined,[observation(true,now)],0,now);
   assert.equal(loweredNoticeDue(baseline,now),true);
 });

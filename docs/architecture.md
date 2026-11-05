@@ -1,6 +1,6 @@
 # Architecture and feature map
 
-The application runs as a Sites-hosted Vinext/Cloudflare Worker. Plain browser UI files under `site/public/` call server routes under `site/app/api/`. D1 persists overrides and workflow state. The RTK Survery Slack app posts through its bot token; some monitor notices use the existing webhook.
+The application runs as a Sites-hosted Vinext/Cloudflare Worker. Plain browser UI files under `site/public/` call server routes under `site/app/api/`. D1 persists overrides and workflow state. The RTK Survery Slack app posts through its bot token; lowered notices require the bot response timestamp to retain their thread.
 
 ## Data paths
 
@@ -25,7 +25,7 @@ flowchart TD
     D --> G[Post code in original thread; queue cleanup]
     G --> H[Observe tower lowered then raised]
     H --> I[At least 30 minutes raised in fresh observations]
-    I --> J[Threaded survey reminder mentions DFW GSSO on-call]
+    I --> J[Threaded survey reminder mentions RTK Resurveyors]
     J --> K[One follow-up due after 24 hours]
 ```
 
@@ -58,7 +58,7 @@ Paths in this table are relative to `site/`. Authorization uses Sites-authentica
 - The 24-hour follow-up starts when the survey reminder is sent. It runs on the first successful monitor check after it becomes due.
 - Code cleanup runs on the first successful hourly check after three hours, normally 3–4 hours after posting. Failures can extend this.
 - Operational Slack timestamps use `America/Chicago`. The cloud schedules are configured with `America/Los_Angeles`; scheduling timezone and event-display timezone are different concerns.
-- A matched lowering/survey cycle uses its request thread. Unmatched lowering remains standalone; unmatched survey reminders have their own parent for the follow-up.
+- A lowering/resurvey cycle uses its matching request thread. Without a request, the lowered alert starts a new thread and subsequent survey reminders and follow-ups reply there. A later cycle gets a new thread. Legacy cycles without a saved lowering parent use the raised reminder as the follow-up parent. NTRIP requests still mention only @dfw-gsso-oncall; survey messages mention only @rtk-resurveyors.
 
 There is no incident.io integration, automated survey assignment, completion parser, or incident closure in this version.
 

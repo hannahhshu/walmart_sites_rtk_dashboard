@@ -5,6 +5,7 @@ import { hasDashboardEditAccess } from "./dashboard-editors";
 const CHANNEL = "C0C4DH5MTHB";
 const TEAM = "T1NMQSRKN";
 const NTRIP_ONCALL = "<!subteam^S0BJF5XERRN|dfw-gsso-oncall>";
+const RESURVEYORS = "<!subteam^S0CF5RJNGP5|rtk-resurveyors>";
 const THREE_HOURS = 3 * 60 * 60_000;
 const HEALTH_WINDOW = 90 * 60_000;
 
@@ -198,8 +199,8 @@ export async function sendLoweredNoticeInRequestThread(towerId: string, loweredA
   // A request made after the observed lowering must not capture an older event.
   // Always choose the newest preceding request, including already completed ones,
   // so a subsequent lowering cannot accidentally reuse an older open request.
-  const thread = await db.prepare("SELECT parent_ts, channel_id, lowered_at, cancelled_at FROM tower_lowering_threads WHERE tower_id = ? AND created_at <= ? ORDER BY created_at DESC, parent_ts DESC LIMIT 1")
-    .bind(towerId, loweredAt).first<{ parent_ts: string; channel_id: string; lowered_at: number | null; cancelled_at:number|null }>();
+  const thread = await db.prepare("SELECT parent_ts, channel_id, lowered_at, cancelled_at FROM tower_lowering_threads WHERE tower_id = ? AND (created_at <= ? OR lowered_at = ?) ORDER BY CASE WHEN lowered_at = ? THEN 0 ELSE 1 END, created_at DESC, parent_ts DESC LIMIT 1")
+    .bind(towerId, loweredAt, loweredAt, loweredAt).first<{ parent_ts: string; channel_id: string; lowered_at: number | null; cancelled_at:number|null }>();
   if (!thread || thread.cancelled_at !== null || (thread.lowered_at !== null && thread.lowered_at !== loweredAt)) return false;
   if (thread.channel_id !== CHANNEL) throw new Error("Invalid lowering thread channel.");
   // If Slack succeeded but the monitor state save failed, don't send it again.
@@ -210,6 +211,15 @@ export async function sendLoweredNoticeInRequestThread(towerId: string, loweredA
   return true;
 }
 
+export async function sendTowerLoweredNotice(towerId: string, loweredAt: number, text: string) {
+  if (await sendLoweredNoticeInRequestThread(towerId, loweredAt, text)) return;
+  // Without a request, the lowered notice starts this cycle's conversation.
+  // Save the bot's verified message ID so raising/survey updates can reply to it.
+  const parentTs = await post(text);
+  await database().prepare("INSERT INTO tower_lowering_threads (parent_ts,tower_id,channel_id,created_at,lowered_at) VALUES (?,?,?,?,?)")
+    .bind(parentTs, towerId, CHANNEL, Date.now(), loweredAt).run();
+}
+
 export async function sendRaisedSurveyReminder(towerId: string, siteName: string, raisedAt: number, loweredAt: number | null, text: string) {
   const db = database();
   const id = `${towerId}:${raisedAt}`;
@@ -218,7 +228,8 @@ export async function sendRaisedSurveyReminder(towerId: string, siteName: string
   const thread = await db.prepare("SELECT parent_ts, channel_id FROM tower_lowering_threads WHERE tower_id = ? AND lowered_at = ? AND lowered_at <= ? AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 1")
     .bind(towerId, loweredAt, raisedAt).first<{ parent_ts: string; channel_id: string }>();
   if (thread && thread.channel_id !== CHANNEL) throw new Error("Invalid survey thread channel.");
-  // No matching request: keep a standalone reminder and use it as the follow-up parent.
+  // Includes request roots and unrequested lowered-alert roots. Older cycles
+  // with no saved root retain a standalone reminder as their follow-up parent.
   const reminderTs = await post(text, thread?.parent_ts, true);
   const now = Date.now();
   await db.prepare("INSERT INTO tower_survey_followups (id,tower_id,site_name,parent_ts,reminder_ts,reminded_at,due_at) VALUES (?,?,?,?,?,?,?)")
@@ -233,7 +244,7 @@ export async function sendDueSurveyFollowups() {
   let sent = 0;
   for (const row of rows.results) {
     const site = row.site_name.replace(/[<>&\r\n]/g, " ");
-    const ts = await post(`${NTRIP_ONCALL} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.parent_ts, true);
+    const ts = await post(`${RESURVEYORS} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.parent_ts, true);
     await db.prepare("UPDATE tower_survey_followups SET followup_ts = ? WHERE id = ?")
       .bind(ts, row.id).run();
     sent++;
