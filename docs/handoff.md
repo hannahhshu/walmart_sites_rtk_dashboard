@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 5, 2026**, at Sites version **71**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 5, 2026**, at Sites version **72**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -31,10 +31,10 @@ There is also a disabled one-shot cloud verification task. It is not the recurri
 
 - Live tower/dock/ZIP data and operator overrides; fixed site RTK computer names.
 - Editor-management modal: original 17 editors can add editor emails; added editors do not get management or NTRIP permissions.
-- Real Slack lowering requests with GSSO group and requester mentions; production messages no longer say they are tests.
+- Real Slack lowering requests with RTK Resurveyors group and requester mentions; production messages no longer say they are tests.
 - Explicit dashboard NTRIP approval, code held until approval, once-only thread release, and hourly expiry cleanup.
 - Pending-request cancellation by requester or editor, with safe retries and cancellation tombstones. Older records without requester email are editor-only.
-- One thread per lowering/resurvey cycle, including unrequested lowering; an evidence-based raised reminder and one-time 24-hour follow-up mentioning @rtk-resurveyors. NTRIP requests retain @dfw-gsso-oncall.
+- One thread per lowering/resurvey cycle, including unrequested lowering; an evidence-based raised reminder and one-time 24-hour follow-up mentioning @rtk-resurveyors. NTRIP requests now mention @rtk-resurveyors.
 
 ## Known limitations and unfinished work
 
@@ -90,3 +90,7 @@ Every visitor can open Information beside the title. The accessible modal uses t
 ## Version 71: How to use label
 
 The public guide button is labeled How to use, with a matching popup heading. A video is planned but has not been supplied or embedded.
+
+## Version 72: expanded guide and request recipient
+
+The How to use guide now explains summary cards, equipment, search/filtering, missing observations, column controls, request actions, and viewer/editor access. Only the Slack resource link remains. The procedure warning is highlighted in red, Cannot request lowering is bold, and questions point to the alerts channel. New lowering requests mention @rtk-resurveyors to disable NTRIP, superseding the v69 GSSO notification recipient. Survey messages use the same group. Existing confirmation permissions, pending requests, and saved monitor state remain unchanged.

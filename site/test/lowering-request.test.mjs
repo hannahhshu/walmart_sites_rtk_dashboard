@@ -101,8 +101,8 @@ test('request alone never releases a code; Slack button opens its specific pendi
  const h=harness();try{
   h.code();h.healthy();const result=await(await h.post(request())).json();
   assert.equal(result.awaitingConfirmation,true);assert.equal(result.codeSent,false);assert.equal(h.calls.length,1);
-  assert.match(h.calls[0].payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);
-  assert.doesNotMatch(h.calls[0].payload.text,/S0CF5RJNGP5|rtk-resurveyors/);
+  assert.match(h.calls[0].payload.text,/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);
+  assert.doesNotMatch(h.calls[0].payload.text,/S0BJF5XERRN|dfw-gsso-oncall/);
   const approval=h.db.prepare('SELECT * FROM tower_ntrip_approvals').get();
   assert.equal(approval.status,'pending');assert.equal(approval.parent_ts,result.parentTs);
   assert.equal(h.calls[0].payload.blocks[1].elements[0].url,'https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest='+approval.id);
@@ -312,7 +312,7 @@ test('requester mention follows authenticated email, preserves plain code replie
   h.code();h.healthy();h.signInAs(' MARK.TRUTY@FLYZIPLINE.COM ');
   const response=await h.postThenConfirm(request({...body,siteName:'/US/<@U0UNWANTED>/Walmart-6963'}));assert.equal(response.status,200);
   const [parent,code]=h.calls;assert.match(parent.payload.text,/Requested by: <@U0B77GTV1CG>/);
-  assert.match(parent.payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);assert.equal(parent.payload.mrkdwn,true);
+  assert.match(parent.payload.text,/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);assert.equal(parent.payload.mrkdwn,true);
   assert.ok(!parent.payload.text.includes('U0UNWANTED'));assert.match(parent.payload.text,/US\/DFW\/Anna\/Walmart-6963/);assert.equal(parent.payload.blocks[0].text.type,'mrkdwn');
   assert.equal(code.payload.blocks[0].text.type,'plain_text');assert.equal(code.payload.thread_ts,'1700000000.000001');
   const before=h.calls.length;const invalid=await h.postThenConfirm(request({...body,requesterId:'U0UNWANTED'}));assert.equal(invalid.status,400);assert.equal(h.calls.length,before);
@@ -324,7 +324,7 @@ test('unmapped viewers still request lowering with a visible no-ping warning',as
   h.signInAs('new.viewer@flyzipline.com');h.fail('users.lookupByEmail');const result=await(await h.post(request())).json();
   assert.equal(result.sent,true);assert.match(result.warning,/without a Slack ping/);
   assert.match(h.calls[0].payload.text,/Requested by: Dashboard Viewer/);assert.equal(h.calls[0].payload.blocks[0].text.type,'mrkdwn');
-  assert.match(h.calls[0].payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);
+  assert.match(h.calls[0].payload.text,/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);
  }finally{h.db.close()}
 });
 

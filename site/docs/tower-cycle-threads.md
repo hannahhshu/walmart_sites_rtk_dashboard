@@ -11,3 +11,7 @@ Standalone lowered alerts use `chat.postMessage` rather than a webhook because t
 Previously posted messages are not moved or rewritten. Already queued survey follow-ups preserve their saved parent and use the new survey group when sent. An older cycle with no saved lowering root retains a standalone survey reminder as its follow-up parent. New cycles capture their roots automatically.
 
 Regression checks in `test/lowering-request.test.mjs` cover requested/unrequested cycles, delayed observation delivery, duplicate checks, separate later cycles, cancellation, retries, group separation and 24-hour follow-up routing. Operational checks must use genuine source observations; never fabricate a lowering to test production notifications.
+
+## November 5 group update
+
+New lowering requests now mention @rtk-resurveyors to disable NTRIP, as do survey reminders. This supersedes earlier references to @dfw-gsso-oncall. This changes the notification recipient only: the explicit NTRIP approval allowlist is unchanged.

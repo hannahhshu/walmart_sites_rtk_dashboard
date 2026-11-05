@@ -9,3 +9,7 @@ The reminder requires fresh observations spanning at least 30 minutes raised aft
 Healthy unchanged runs remain quiet. Source/submission failures must remain visible. No Snowflake or Fleet Wrangler writes are part of this workflow.
 
 See [cycle threading](tower-cycle-threads.md) for parent selection, retries, and legacy limitations.
+
+## Version 72 recipient update
+
+New NTRIP lowering requests now tag @rtk-resurveyors, superseding the earlier @dfw-gsso-oncall mention. Survey reminders use the same group. Group membership grants no dashboard permissions; the existing NTRIP approval allowlist is unchanged.

@@ -4,7 +4,6 @@ import { hasDashboardEditAccess } from "./dashboard-editors";
 
 const CHANNEL = "C0C4DH5MTHB";
 const TEAM = "T1NMQSRKN";
-const NTRIP_ONCALL = "<!subteam^S0BJF5XERRN|dfw-gsso-oncall>";
 const RESURVEYORS = "<!subteam^S0CF5RJNGP5|rtk-resurveyors>";
 const THREE_HOURS = 3 * 60 * 60_000;
 const HEALTH_WINDOW = 90 * 60_000;
@@ -65,7 +64,7 @@ export async function sendLoweringThread(towerId: string, siteName: string, requ
   if (requesterId && !/^[UW][A-Z0-9]{8,}$/.test(requesterId)) throw new Error("Invalid Slack requester ID.");
   const confirmationId = crypto.randomUUID();
   const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const requestText = `Tower lowering request\n\n${NTRIP_ONCALL} Please disable NTRIP connection for tower ${towerId} at ${escape(siteName)}.\n\nRequested by: ${requesterId ? `<@${requesterId}>` : escape(requester)}\n\nOnce NTRIP is disabled, select “Confirm NTRIP disabled” below to confirm on the <https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}|dashboard>.`;
+  const requestText = `Tower lowering request\n\n${RESURVEYORS} Please disable NTRIP connection for tower ${towerId} at ${escape(siteName)}.\n\nRequested by: ${requesterId ? `<@${requesterId}>` : escape(requester)}\n\nOnce NTRIP is disabled, select “Confirm NTRIP disabled” below to confirm on the <https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}|dashboard>.`;
   let parentTs: string;
   try {
     parentTs = await post(requestText, undefined, true, confirmationId);

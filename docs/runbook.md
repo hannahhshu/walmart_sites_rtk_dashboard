@@ -18,7 +18,7 @@ The bot does not physically lower a tower, disable NTRIP, or restore it after ca
 
 ## Change NTRIP approvers
 
-The group mention is `dfw-gsso-oncall`, but authorization is an explicit temporary list in `site/lib/ntrip-access.ts`. Check the intended human membership before changing it. Update the list, permission tests, and handoff documentation; publish through Sites. Adding someone as an editor does not make them an NTRIP approver. Do not authorize by display name, client-supplied Slack handle, or mere visibility of a Slack message.
+The group mention is `rtk-resurveyors`, but authorization is an explicit temporary list in `site/lib/ntrip-access.ts`. Check the intended human membership before changing it. Update the list, permission tests, and handoff documentation; publish through Sites. Adding someone as an editor does not make them an NTRIP approver. Do not authorize by display name, client-supplied Slack handle, or mere visibility of a Slack message.
 
 ## Read health without sending messages
 

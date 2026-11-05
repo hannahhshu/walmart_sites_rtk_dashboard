@@ -1,6 +1,6 @@
 # Handoff validation
 
-Validated on November 5, 2026 against published Site version 71, source commit `5d850d9b9215203881859dcbedff6ba652045399`.
+Validated on November 5, 2026 against published Site version 72, source commit `fae2700eff1888c650b27e68bc1e47a6e6d97ad4`.
 
 - Exported 178 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.
@@ -20,3 +20,7 @@ All 63 source tests, TypeScript checking, the supported production build, and wh
 ## Version 70 verification
 
 JavaScript syntax, whitespace checks, and the supported production build passed. Browser preview verified the guide in light and dark themes, scrolling content, Escape and Got it dismissal, and restored button focus. The local preview does not have production Snowflake data; no data or workflow actions were exercised. Backend code and permissions are unchanged.
+
+## Version 72 verification
+
+All 38 lowering-request and notification tests passed, including request group mentions, requester mentions, confirmation authorization, cancellation, and code cleanup. TypeScript, JavaScript syntax, whitespace checks, and the supported build passed. Browser preview confirmed expanded content, the Slack-only resource link, red Warning callout, and bold disabled-button label. No live test Slack messages or permission changes were made.

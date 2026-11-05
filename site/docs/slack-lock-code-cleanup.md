@@ -11,3 +11,7 @@ The separate hourly cleanup task deletes only saved code-reply IDs after three h
 Requester matching verifies the authenticated email and returned Slack identity. Automatic lookup was verified healthy after approval and reinstall on November 4, 2026; the verified fallback map remains available. Do not assume saved app-scope configuration is installed.
 
 @rtk-resurveyors receives survey reminders and one completion follow-up due 24 hours later, in the same lowering/resurvey cycle thread. NTRIP requests retain @dfw-gsso-oncall. Replies are not read, surveys are not automatically assigned or closed, and no incident.io integration is enabled.
+
+## Version 72 recipient update
+
+New NTRIP lowering requests now tag @rtk-resurveyors, superseding the earlier @dfw-gsso-oncall mention. Survey reminders use the same group. Group membership grants no dashboard permissions; the existing NTRIP approval allowlist is unchanged.

@@ -17,7 +17,7 @@ The Worker reads `ctx.props.CONNECTORS` and installs it using request-scoped asy
 
 ```mermaid
 flowchart TD
-    A[Signed-in visitor requests lowering] --> B[Slack request tags GSSO and requester]
+    A[Signed-in visitor requests lowering] --> B[Slack request tags RTK Resurveyors and requester]
     B --> C[Code held; pending approval saved]
     C --> D[Authorized person confirms NTRIP disabled on dashboard]
     C --> E[Requester or editor cancels before release]
@@ -58,7 +58,7 @@ Paths in this table are relative to `site/`. Authorization uses Sites-authentica
 - The 24-hour follow-up starts when the survey reminder is sent. It runs on the first successful monitor check after it becomes due.
 - Code cleanup runs on the first successful hourly check after three hours, normally 3–4 hours after posting. Failures can extend this.
 - Operational Slack timestamps use `America/Chicago`. The cloud schedules are configured with `America/Los_Angeles`; scheduling timezone and event-display timezone are different concerns.
-- A lowering/resurvey cycle uses its matching request thread. Without a request, the lowered alert starts a new thread and subsequent survey reminders and follow-ups reply there. A later cycle gets a new thread. Legacy cycles without a saved lowering parent use the raised reminder as the follow-up parent. NTRIP requests still mention only @dfw-gsso-oncall; survey messages mention only @rtk-resurveyors.
+- A lowering/resurvey cycle uses its matching request thread. Without a request, the lowered alert starts a new thread and subsequent survey reminders and follow-ups reply there. A later cycle gets a new thread. Legacy cycles without a saved lowering parent use the raised reminder as the follow-up parent. NTRIP requests and survey messages mention @rtk-resurveyors. The explicit NTRIP confirmation allowlist remains unchanged.
 
 There is no incident.io integration, automated survey assignment, completion parser, or incident closure in this version.
 

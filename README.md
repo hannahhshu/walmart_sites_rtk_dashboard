@@ -38,7 +38,7 @@ The two active cloud jobs run hourly. Monitoring does not require the dashboard 
 
 ## Source and deployment
 
-This handoff captures **published Site version 71**, source commit `5d850d9b9215203881859dcbedff6ba652045399`, checked on November 5, 2026. [Snapshot provenance](docs/site-source-snapshot.json) records the original file hashes. Two copied operational guides are corrected to match the current behavior; application code is unchanged.
+This handoff captures **published Site version 72**, source commit `fae2700eff1888c650b27e68bc1e47a6e6d97ad4`, checked on November 5, 2026. [Snapshot provenance](docs/site-source-snapshot.json) records the original file hashes. Two copied operational guides are corrected to match the current behavior; application code is unchanged.
 
 GitHub is a source/review handoff. A GitHub push does not publish the live Site, transfer Site ownership, copy runtime data, or transfer cloud jobs. Use the supported Sites workflow for the existing project, as described in the runbook.
 
