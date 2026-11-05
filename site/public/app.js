@@ -1273,3 +1273,15 @@ refresh();
 updateStickyFilterOffset();
 
 
+
+// The read-only guide is available to every dashboard visitor.
+$('#dashboard-info-open').addEventListener('click', () => $('#dashboard-info-dialog').showModal());
+for (const id of ['dashboard-info-close', 'dashboard-info-done']) {
+  $('#' + id).addEventListener('click', () => $('#dashboard-info-dialog').close());
+}
+$('#dashboard-info-dialog').addEventListener('close', () => $('#dashboard-info-open').focus());
+$('#dashboard-info-dialog').addEventListener('click', event => {
+  const dialog = event.currentTarget;
+  const rect = dialog.getBoundingClientRect();
+  if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
+});

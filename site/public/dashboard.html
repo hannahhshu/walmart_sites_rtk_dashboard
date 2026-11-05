@@ -20,7 +20,28 @@
         </button>
       </header>
       <section class="page-content">
-        <div class="intro-row"><div><h1>Walmart DDS Towers</h1></div><button class="editor-access-open" id="editor-access-open" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">＋</span> Add editor</button></div>
+        <div class="intro-row"><div class="title-with-info"><h1>Walmart DDS Towers</h1><button class="dashboard-info-open" id="dashboard-info-open" type="button" aria-haspopup="dialog" aria-controls="dashboard-info-dialog"><span aria-hidden="true">ⓘ</span> Information</button></div><button class="editor-access-open" id="editor-access-open" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">＋</span> Add editor</button></div>
+        <dialog class="editor-access-dialog dashboard-info-dialog" id="dashboard-info-dialog" aria-labelledby="dashboard-info-title">
+          <div class="editor-access-heading"><div><h2 id="dashboard-info-title">Walmart RTK DDS Dashboard</h2><p>Tower maintenance &amp; survey guide</p></div><button type="button" class="editor-access-close" id="dashboard-info-close" aria-label="Close dashboard information" autofocus>×</button></div>
+          <div class="dashboard-info-content">
+            <p>Use Slack to coordinate tower maintenance and surveys, and this dashboard to check site details and request tower lowering.</p>
+            <nav class="dashboard-info-links" aria-label="Dashboard resources"><a href="https://walmart-dds-towers.zipline.chatgpt.site/">↗ Dashboard</a><a href="https://flyzipline.enterprise.slack.com/archives/C0C4DH5MTHB" target="_blank" rel="noopener noreferrer">↗ #walmart-rtk-survey-alerts</a></nav>
+            <section><h3>Dashboard features</h3><ul><li>Search by full or partial Site, Tower, Dock, or ZIP ID.</li><li>Filter by RTK Status or Tower Position.</li><li>View equipment mappings, ZIP last-seen times, RTK local IPs, and network switch details.</li><li>Use Refresh to reload data or Clear all to reset filters.</li><li>Pin or hide columns to customize your view.</li></ul></section>
+            <section class="dashboard-info-access"><div><h3>Viewing access</h3><p>Look up sites and part IDs, check statuses, and request tower lowering when the button is enabled.</p></div><div><h3>Editor access</h3><p>View and edit lock codes, RTK local IPs, network switch information, and RTK status. NTRIP confirmation requires separate authorization.</p></div></section>
+            <section><h3>How to lower a tower</h3>
+              <p class="dashboard-info-warning"><strong>Wait for clearance before lowering.</strong> If you do not follow this procedure, the site will be shut down for 48 hours while the RTK towers are resurveyed. Follow every step.</p>
+              <ol class="dashboard-info-steps">
+                <li><strong>Find your tower.</strong> Only proceed when Request Tower Lowering is enabled. At least two RTK towers must be identified at the site, and every RTK tower at that site must be Active. A grey Cannot request lowering button means you cannot proceed.</li>
+                <li><strong>Request lowering.</strong> Press Request Tower Lowering. A message posts in the alerts channel and tags <strong>@dfw-gsso-oncall</strong> to disable NTRIP, along with the requester’s Slack mention.</li>
+                <li><strong>Wait for NTRIP confirmation and the code.</strong> GSSO disables NTRIP. An authorized approver then uses Confirm NTRIP disabled on the dashboard. Once the code appears in the request’s Slack thread, use it to unlock the lockout device, lower the tower, and perform your work. Hourly cleanup deletes the code reply on its first successful run after three hours—normally within 3–4 hours; failures can delay deletion.</li>
+                <li><strong>Raise the tower and start the survey.</strong> After observations show the tower has stayed raised for at least 30 minutes following lowering, the same thread tags <strong>@rtk-resurveyors</strong> to start the survey. Checks run hourly, so notifications may arrive later. When starting the survey, have an editor set RTK Status to Surveying in progress and update it when the survey is complete.</li>
+                <li><strong>Confirm survey completion.</strong> A follow-up is due 24 hours after the survey reminder and posts on the next successful hourly check. Confirm completion in the thread and have an editor update RTK status.</li>
+              </ol>
+            </section>
+            <section><h3>Using the Slack channel</h3><ul><li>Keep maintenance updates, questions, and survey coordination in the same lowering/resurvey cycle’s thread.</li><li>If a tower is lowered without a request, its lowered alert starts the cycle’s thread for later survey reminders.</li><li>If you are unsure whether a tower can be lowered, ask in the channel before proceeding.</li></ul></section>
+          </div>
+          <div class="dashboard-info-footer"><button type="button" class="dashboard-info-done" id="dashboard-info-done">Got it</button></div>
+        </dialog>
         <dialog class="editor-access-dialog" id="editor-access-dialog" aria-labelledby="editor-access-title">
           <div class="editor-access-heading"><div><h2 id="editor-access-title">Add editor</h2><p>Give a colleague dashboard editing access.</p></div><button type="button" class="editor-access-close" id="editor-access-close" aria-label="Close editor access">×</button></div>
           <p class="editor-access-description">Editors can view and change lock codes, RTK local IPs, network switches, and RTK status.</p>

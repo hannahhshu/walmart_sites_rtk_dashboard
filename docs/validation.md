@@ -1,6 +1,6 @@
 # Handoff validation
 
-Validated on November 5, 2026 against published Site version 69, source commit `3fedb01cddeb2841daf0d4771108564457b00164`.
+Validated on November 5, 2026 against published Site version 70, source commit `5ec9a2787b191f350c22261272833477eccb0d3a`.
 
 - Exported 178 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.
@@ -16,3 +16,7 @@ Run `node scripts/check-handoff.mjs` for credential/path/link checks on future c
 ## Version 69 verification
 
 All 63 source tests, TypeScript checking, the supported production build, and whitespace checks passed. Site v69 was published successfully. A complete genuine Snowflake result was submitted through cloud MCP at 2026-11-05T22:28:26.378Z: 19 observed towers, no new notices due, and no monitor error. Two queued survey follow-ups remain saved. No fake Slack test messages were sent. The health read also retains one older stale saved tower; no position was invented for it.
+
+## Version 70 verification
+
+JavaScript syntax, whitespace checks, and the supported production build passed. Browser preview verified the guide in light and dark themes, scrolling content, Escape and Got it dismissal, and restored button focus. The local preview does not have production Snowflake data; no data or workflow actions were exercised. Backend code and permissions are unchanged.
