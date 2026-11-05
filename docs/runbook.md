@@ -38,7 +38,7 @@ The separate hourly cleanup job calls `cleanup_expired_tower_lock_codes`. It del
 | Symptom | Check and response |
 | --- | --- |
 | Dashboard works but cloud MCP says `binding_unavailable` | Use the cloud task's own Snowflake tool and submit observations. Preserve Worker request-context binding propagation. Reconnecting cannot repair a missing runtime binding. |
-| New requester is named rather than pinged | Read `requesterMentions`. Verify installed bot permissions `users:read.email` and supporting `users:read`, workspace identity, and approved installation. The last check on November 4, 2026 still returned `missing_scope`; verified fallbacks remain active. Do not assume configured scopes are installed. |
+| New requester is named rather than pinged | Read `requesterMentions`. Verify installed bot permissions `users:read.email` and supporting `users:read`, workspace identity, and approved installation. Lookup was verified healthy after approval and reinstall on November 4, 2026; verified fallbacks remain active. Do not assume configured scopes are installed. |
 | Slack says `channel_not_found` / `not_in_channel` | Confirm the stored bot is the RTK Survery app in the intended workspace and is a member of the existing private alerts channel. Do not replace the channel ID with an unverified name. |
 | Code is withheld | Read cleanup health, request status, and whether a code is actually saved. A cleanup check must have succeeded within 90 minutes. Do not bypass the guard. |
 | Approval or code delivery is uncertain | Inspect the named Slack thread without logging its code. Reconcile saved message references through an authorized recovery action. Do not automatically repost. |

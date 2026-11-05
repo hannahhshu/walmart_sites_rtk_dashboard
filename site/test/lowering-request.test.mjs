@@ -301,7 +301,7 @@ test('cleanup status is read-only and contains no lock codes',async()=>{
 
 test('invalid bot authentication preserves the webhook request and never posts a code',async()=>{const h=harness();try{h.code();h.healthy();h.fail('invalid_auth');const response=await h.postThenConfirm(request());assert.equal(response.status,200);const result=await response.json();assert.equal(result.sent,true);assert.equal(result.codeSent,false);assert.match(result.warning,/token is corrected/);assert.equal(h.calls.length,2);assert.ok(!h.calls[1].payload.text.includes('fixture-lock'));assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);}finally{h.db.close()}});
 
-test('monitor threads the lowered notice under the latest request, sends it once, and preserves Hannah reminder',async()=>{
+test('monitor threads the lowered notice under the latest request, sends it once, and mentions only DFW GSSO for survey reminders',async()=>{
  const h=harness();try{
   h.code();h.healthy();await h.postThenConfirm(request());h.advance(10);await h.postThenConfirm(request());h.advance(1000);
   const observation=(lowered)=>({tower:body.towerId,site:'US/DFW/Anna/Walmart-6963',lowered,at:h.now()});
@@ -312,7 +312,7 @@ test('monitor threads the lowered notice under the latest request, sends it once
   await h.checkTowerAlerts([lowered]);assert.equal(h.calls.length,5);
   h.advance(1000);await h.checkTowerAlerts([observation(false)]);
   h.advance(31*60_000);result=await h.checkTowerAlerts([observation(false)]);
-  assert.equal(result.sent.length,1);assert.match(h.calls.at(-1).payload.text,/<@U0BUG9BS6Q3>/);
+  assert.equal(result.sent.length,1);assert.match(h.calls.at(-1).payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);assert.doesNotMatch(h.calls.at(-1).payload.text,/<@[UW][A-Z0-9]+>/);
   assert.equal(h.calls.at(-1).payload.thread_ts,'1700000000.000003');
   assert.equal(h.calls.at(-1).payload.blocks[0].text.type,'mrkdwn');
   const reminderAt=h.now();const queue=h.db.prepare('SELECT * FROM tower_survey_followups').get();
@@ -321,15 +321,43 @@ test('monitor threads the lowered notice under the latest request, sends it once
   const count=h.calls.length;h.advance(24*60*60_000-1);await h.sendDueSurveyFollowups();assert.equal(h.calls.length,count);
   h.advance(1);result=await h.checkTowerAlerts([observation(false)]);
   assert.equal(result.surveyFollowupsSent,1);assert.equal(h.calls.at(-1).payload.thread_ts,queue.parent_ts);
-  assert.match(h.calls.at(-1).payload.text,/Please confirm in this thread/);assert.match(h.calls.at(-1).payload.text,/<@U0BUG9BS6Q3>/);
+  assert.match(h.calls.at(-1).payload.text,/Please confirm in this thread/);assert.match(h.calls.at(-1).payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);assert.doesNotMatch(h.calls.at(-1).payload.text,/<@[UW][A-Z0-9]+>/);
   await h.checkTowerAlerts([observation(false)]);assert.equal(h.calls.length,count+1);
   assert.equal((await h.surveyFollowupStatus()).pending,0);
  }finally{h.db.close()}
 });
 
+test('unrequested lowering alerts independently of RTK status, then asks GSSO to survey after 30 minutes raised',async()=>{
+ const h=harness();try{
+  h.db.prepare('INSERT INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run(body.towerId,'Down','test');
+  const observation=lowered=>({tower:body.towerId,site:'US/DFW/Anna/Walmart-6963',lowered,at:h.now()});
+  const lowered=observation(true);
+  let result=await h.checkTowerAlerts([lowered]);
+  assert.deepEqual(Array.from(result.loweredSent),[body.towerId]);
+  assert.equal(h.calls.length,1);assert.match(h.calls[0].payload.text,/reported lowered/);
+  assert.equal(h.calls[0].payload.thread_ts,undefined);assert.doesNotMatch(h.calls[0].payload.text,/<@|<!subteam/);
+  await h.checkTowerAlerts([lowered]);assert.equal(h.calls.length,1);
+  h.advance(1000);await h.checkTowerAlerts([observation(false)]);assert.equal(h.calls.length,1);
+  h.advance(29*60_000);await h.checkTowerAlerts([observation(false)]);assert.equal(h.calls.length,1);
+  h.advance(60_000);result=await h.checkTowerAlerts([observation(false)]);
+  assert.deepEqual(Array.from(result.sent),[body.towerId]);assert.equal(h.calls.length,2);
+  const reminder=h.calls[1];assert.equal(reminder.payload.thread_ts,undefined);
+  assert.match(reminder.payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);
+  assert.match(reminder.payload.text,/resurveyed/);assert.doesNotMatch(reminder.payload.text,/<@[UW][A-Z0-9]+>/);
+  assert.equal(reminder.payload.mrkdwn,true);
+  await h.checkTowerAlerts([observation(false)]);assert.equal(h.calls.length,2);
+  h.advance(24*60*60_000);assert.equal(await h.sendDueSurveyFollowups(),1);
+  assert.equal(h.calls[2].payload.thread_ts,'1700000000.000001');
+  assert.match(h.calls[2].payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);
+  assert.doesNotMatch(h.calls[2].payload.text,/<@[UW][A-Z0-9]+>/);
+  assert.equal(await h.sendDueSurveyFollowups(),0);
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_ntrip_approvals').get().n,0);
+ }finally{h.db.close()}
+});
+
 test('standalone survey reminder gets its own follow-up thread; failed follow-up retries without losing the job',async()=>{
  const h=harness();try{
-  await h.sendRaisedSurveyReminder('p2-tower-999','US/DFW/Anna/Walmart-6963',h.now(),null,'<@U0BUG9BS6Q3> survey tower 999');
+  await h.sendRaisedSurveyReminder('p2-tower-999','US/DFW/Anna/Walmart-6963',h.now(),null,'<!subteam^S0BJF5XERRN|dfw-gsso-oncall> survey tower 999');
   assert.equal(h.calls[0].payload.thread_ts,undefined);const job=h.db.prepare('SELECT * FROM tower_survey_followups').get();assert.equal(job.parent_ts,'1700000000.000001');
   await h.sendRaisedSurveyReminder('p2-tower-999','US/DFW/Anna/Walmart-6963',h.now(),null,'duplicate');assert.equal(h.calls.length,1);
   h.advance(24*60*60_000);h.fail('chat.postMessage');await assert.rejects(h.sendDueSurveyFollowups());assert.equal((await h.surveyFollowupStatus()).pending,1);

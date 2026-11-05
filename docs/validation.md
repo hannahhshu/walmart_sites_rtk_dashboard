@@ -1,10 +1,10 @@
 # Handoff validation
 
-Validated on November 4, 2026 against published Site version 64, source commit `6effc1831e5a8347b7f4067c42003be6805be722`.
+Validated on November 5, 2026 against published Site version 65, source commit `6f9ab86091bcb31f7bea93e0bc9c2718d2e1ae92`.
 
 - Exported 173 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.
-- All 53 application tests pass from `site/` in the isolated GitHub checkout.
+- All 54 application tests pass from `site/` in the isolated GitHub checkout.
 - TypeScript checking passes with incremental output disabled.
 - The exported application builds successfully from `site/`.
 - The handoff checker found no recognized credential patterns, populated JSON lock-code fields, or broken local documentation links.

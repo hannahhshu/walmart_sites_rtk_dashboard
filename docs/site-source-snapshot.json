@@ -1,7 +1,7 @@
 {
-  "capturedOn": "2026-11-04",
-  "publishedVersion": 64,
-  "sourceCommit": "6effc1831e5a8347b7f4067c42003be6805be722",
+  "capturedOn": "2026-11-05",
+  "publishedVersion": 65,
+  "sourceCommit": "6f9ab86091bcb31f7bea93e0bc9c2718d2e1ae92",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -78,7 +78,7 @@
     },
     {
       "path": "app/mcp/route.ts",
-      "sha256": "3b57650e271fa615e25efcf33e4037a18fed472cd80956ea93ea6a2fe70e5364"
+      "sha256": "8165d92551818be17f49d09f8ce361c45aa297746509efa9986a86af97d2e116"
     },
     {
       "path": "app/page.tsx",
@@ -370,7 +370,7 @@
     },
     {
       "path": "docs/cloud-tower-monitor.md",
-      "sha256": "07914c7f17e3a309c03bc470abad6373708f68f8ee33e15e3a29abc5a69077d8"
+      "sha256": "5e2e932b0710363106e8904a402ee1b16259755bf2803bfca36da4a5babc56ec"
     },
     {
       "path": "docs/slack-lock-code-cleanup.md",
@@ -538,7 +538,7 @@
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "3da1118ccabf2fdd482660195d49ce686cf6519ab4fa4a6f7722692c45d96f1c"
+      "sha256": "f560fbaf1e6d47c1fd6d101fa7a999ffed7551d80c9e1779c71581f4ef033331"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -558,7 +558,7 @@
     },
     {
       "path": "lib/tower-observations.ts",
-      "sha256": "e2e739278cc14f88e5c37b9ae86e1d78c49db40572aa11a8533ce07dd1bdf3d4"
+      "sha256": "4037cb6ceece36c6e0b8631815847d102aa61ec2bbef2b366323f2985bf60adc"
     },
     {
       "path": "lib/utils.ts",
@@ -670,7 +670,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "5623b4f80ffbe81140ce5c3f2e515452845cde939d333ba51a9406bcfabd1f32"
+      "sha256": "b21d341fb3e062a804e66e26049ea13679b47f9cee7b4628370e103a32c323e5"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",
@@ -682,7 +682,7 @@
     },
     {
       "path": "test/tower-observations.test.mjs",
-      "sha256": "a64fb44db79163f6eaee6ee3005e452d93a13d77354b339bec6eb7f7a90a5990"
+      "sha256": "905908a249769e0eb20cfe484056ff9e9d34407702ee1dcfe47f67bf1d6b6a36"
     },
     {
       "path": "tsconfig.json",

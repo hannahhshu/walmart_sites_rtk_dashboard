@@ -25,7 +25,7 @@ flowchart TD
     D --> G[Post code in original thread; queue cleanup]
     G --> H[Observe tower lowered then raised]
     H --> I[At least 30 minutes raised in fresh observations]
-    I --> J[Threaded survey reminder mentions Hannah]
+    I --> J[Threaded survey reminder mentions DFW GSSO on-call]
     J --> K[One follow-up due after 24 hours]
 ```
 

@@ -76,5 +76,5 @@ export function towerNotificationText(kind: 'lowered' | 'raised', id: string, t:
   if (kind === 'lowered') {
     return `Tower ${id.replace('p2-tower-', '')} at ${label} was reported lowered at ${formatNotificationTime(t.pendingLoweredAt!)}. Latest Snowflake observation: ${t.lowered ? 'Lowered' : 'Raised'} as of ${observed}.`;
   }
-  return `<@U0BUG9BS6Q3> RTK needs to be resurveyed at ${label} for Tower ${id.replace('p2-tower-', '')}. Snowflake observations show it remained raised for at least 30 minutes after lowering (raised at ${formatNotificationTime(t.raisedAt!)}; observed through ${observed}).`;
+  return `<!subteam^S0BJF5XERRN|dfw-gsso-oncall> RTK needs to be resurveyed at ${label} for Tower ${id.replace('p2-tower-', '')}. Snowflake observations show it remained raised for at least 30 minutes after lowering (raised at ${formatNotificationTime(t.raisedAt!)}; observed through ${observed}).`;
 }

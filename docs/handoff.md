@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 4, 2026**, at Sites version **64**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 5, 2026**, at Sites version **65**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -34,15 +34,15 @@ There is also a disabled one-shot cloud verification task. It is not the recurri
 - Real Slack lowering requests with GSSO group and requester mentions; production messages no longer say they are tests.
 - Explicit dashboard NTRIP approval, code held until approval, once-only thread release, and hourly expiry cleanup.
 - Pending-request cancellation by requester or editor, with safe retries and cancellation tombstones. Older records without requester email are editor-only.
-- Threaded lowering notifications, an evidence-based raised reminder mentioning Hannah, standalone alerts when no valid request exists, and a one-time 24-hour follow-up.
+- Threaded lowering notifications, an evidence-based raised reminder mentioning @dfw-gsso-oncall, standalone alerts when no valid request exists, and a one-time 24-hour follow-up.
 
 ## Known limitations and unfinished work
 
 - NTRIP authorization is a saved human allowlist, not live Slack-group membership. It currently includes Hannah, Pavani, Justin Barlage, Thomas Pooler, and Vicente Ibarra. Rotations need an authorized source update.
 - Slack buttons open the dashboard. The bot does not listen to Slack confirmations, replies, or reactions. An immediate native Slack interaction flow would need a supported authenticated backend and Slack event/interaction configuration.
 - Hourly cloud jobs and archive latency delay detection. Code expiry is normally 3–4 hours, not an exact three-hour deletion guarantee.
-- Automatic requester directory matching still returned `missing_scope` on the November 4 read-only check. The verified fallback map works for known users. An administrator must resolve installation of the approved directory scopes before relying on automatic lookup for everyone.
-- Survey claiming, assignment buttons, completion parsing, and automatic closure are not implemented. The current follow-up asks Hannah for a human response and does not inspect it.
+- Automatic requester directory matching was verified healthy after Slack admin approval and reinstall on November 4. The verified fallback map remains available for lookup failures.
+- Survey claiming, assignment buttons, completion parsing, and automatic closure are not implemented. The current follow-up asks @dfw-gsso-oncall for a human response and does not inspect it.
 - There is no incident.io integration; that approach was abandoned.
 - Owner-only MCP authorization and schedules currently depend on Hannah. Transfer is not completed by copying source to another account.
 - Existing root-checkout uncommitted changes were deliberately excluded. The older prototype's committed files are retained at the root; its README is archived in [legacy-local-app.md](legacy-local-app.md).
@@ -61,4 +61,8 @@ Update these documents with the actual resulting behavior when a feature changes
 
 ## Version 64 update
 
-New lowering requests require Active RTK status in both the UI and server. Status saves temporarily hide the request button. Existing approvals and cancellations remain available after a status change. Request links now include a Slack icon. Jason Proud has a verified Slack ID fallback; automatic lookup for everyone still requires workspace approval and reinstall of the configured user-profile scopes.
+New lowering requests require Active RTK status in both the UI and server. Status saves temporarily hide the request button. Existing approvals and cancellations remain available after a status change. Request links now include a Slack icon. Jason Proud has a verified Slack ID fallback; automatic lookup was subsequently approved, reinstalled, and verified healthy on November 4.
+
+## Version 65 update
+
+Hourly monitoring remains enabled. Survey reminders and 24-hour completion follow-ups mention only @dfw-gsso-oncall. Lowered notices remain untagged and still post without any lowering request, regardless of dashboard RTK status. A full-cycle regression covers standalone lowering, the 30-minute raised interval, deduplication, and the GSSO follow-up.

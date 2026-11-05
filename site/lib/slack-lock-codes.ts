@@ -233,7 +233,7 @@ export async function sendDueSurveyFollowups() {
   let sent = 0;
   for (const row of rows.results) {
     const site = row.site_name.replace(/[<>&\r\n]/g, " ");
-    const ts = await post(`<@U0BUG9BS6Q3> Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.parent_ts, true);
+    const ts = await post(`${NTRIP_ONCALL} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.parent_ts, true);
     await db.prepare("UPDATE tower_survey_followups SET followup_ts = ? WHERE id = ?")
       .bind(ts, row.id).run();
     sent++;
