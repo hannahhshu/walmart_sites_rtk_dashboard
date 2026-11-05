@@ -1,6 +1,6 @@
 # Handoff validation
 
-Validated on November 5, 2026 against published Site version 70, source commit `5ec9a2787b191f350c22261272833477eccb0d3a`.
+Validated on November 5, 2026 against published Site version 71, source commit `5d850d9b9215203881859dcbedff6ba652045399`.
 
 - Exported 178 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.

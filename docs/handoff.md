@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 5, 2026**, at Sites version **70**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 5, 2026**, at Sites version **71**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -86,3 +86,7 @@ NTRIP requests continue to tag @dfw-gsso-oncall and the requester. Survey remind
 ## Version 70: dashboard information guide
 
 Every visitor can open Information beside the title. The accessible modal uses the existing Add editor backdrop style, with a close button, Escape dismissal, backdrop dismissal, and Got it action. It describes features, access, enabled lowering eligibility, NTRIP confirmation by GSSO, resurvey reminders, real hourly timing, and cycle threads. Update public/dashboard.html for guide copy, public/styles.css for styling, and public/app.js for interactions. It does not grant permissions or send Slack messages.
+
+## Version 71: How to use label
+
+The public guide button is labeled How to use, with a matching popup heading. A video is planned but has not been supplied or embedded.
