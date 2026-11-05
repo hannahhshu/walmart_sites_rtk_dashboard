@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 5, 2026**, at Sites version **67**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 5, 2026**, at Sites version **68**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -74,3 +74,7 @@ Dock association now uses unambiguous active OBS bay assignments for both dashbo
 ## Version 67: site-wide lowering eligibility
 
 New lowering requests require at least two identified RTK towers at the site, with every RTK tower Active. Any Not active or Surveying in progress status blocks all new-request buttons at that site, even if filters hide the sibling. The POST handler independently resolves current site membership through Snowflake and checks the saved D1 statuses; unverifiable membership blocks sending. Existing confirmations/cancellations and monitoring remain intact. See [lowering eligibility](../site/docs/lowering-eligibility.md).
+
+## Version 68: visible disabled request buttons
+
+Ineligible sites keep grey disabled buttons labeled “Cannot request lowering”, with an explanation that all RTK towers at the site must be Active. Eligibility, server checks, existing approvals, and monitoring are unchanged. The affected 36 request/notification tests and production build pass; the grey state was verified in a read-only browser preview.

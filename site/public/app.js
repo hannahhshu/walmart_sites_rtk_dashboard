@@ -1042,7 +1042,9 @@ function canRequestTowerLowering(site) {
 
 function loweringControls(site) {
   const approvals = ntripRequests.filter(item => item.towerId === site.towerId);
-  const requestButton = canRequestTowerLowering(site) ? `<button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${pendingLoweringRequests.has(site.towerId) ? 'disabled' : ''}>${pendingLoweringRequests.has(site.towerId) ? 'Sending…' : 'Request Tower Lowering'}</button><span class="muted-text">Code held for NTRIP confirmation</span>` : '';
+  const eligible = canRequestTowerLowering(site);
+  const sending = pendingLoweringRequests.has(site.towerId);
+  const requestButton = `<button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${!eligible || sending ? 'disabled' : ''}>${sending ? 'Sending…' : eligible ? 'Request Tower Lowering' : 'Cannot request lowering'}</button><span class="muted-text">${eligible ? 'Code held for NTRIP confirmation' : 'All RTK towers at this site must be Active.'}</span>`;
   return `<div class="lowering-request-placeholder">${requestButton}${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a class="slack-request-link" href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View in Slack</span><span class="slack-link-arrow" aria-hidden="true">↗</span></a></div>`).join('')}</div>`;
 }
 

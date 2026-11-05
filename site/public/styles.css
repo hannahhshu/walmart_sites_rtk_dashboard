@@ -534,7 +534,7 @@ html[data-theme=dark] .table-wrap tbody tr.site-group-start td{border-top-color:
 .lowering-request-button{border:1px solid var(--brand);border-radius:6px;padding:9px 12px;background:var(--brand);color:#fff;font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .lowering-request-button:hover:not(:disabled){filter:brightness(.92)}
 .lowering-request-button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
-.lowering-request-button:disabled{border-color:var(--border);background:var(--surface-raised);color:var(--muted);cursor:default}
+.lowering-request-button:disabled{border-color:var(--border);background:var(--surface-raised);color:var(--muted);cursor:not-allowed}
 .tower-detail-cell{vertical-align:middle!important}
 .tower-detail-cell-mobile{display:none!important}
 @media(max-width:760px){.table-wrap tbody td.tower-detail-cell-mobile:not([hidden]){display:grid!important}}

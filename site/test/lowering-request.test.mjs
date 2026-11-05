@@ -252,21 +252,22 @@ test('status changes do not strand an existing request: authorized confirmation 
  }finally{h.db.close()}
 });
 
-test('lowering request UI hides the button for every non-Active status and while status is saving',()=>{
+test('lowering request UI keeps an explained disabled button for non-Active status and pending status saves',()=>{
  const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const functions=source.slice(source.indexOf('function canRequestTowerLowering('),source.indexOf('\nasync function cancelLoweringRequest(',source.indexOf('function canRequestTowerLowering(')));
  const context=vm.createContext({sites:[],ntripRequests:[],pendingUnits:new Set(),pendingLoweringRequests:new Set(),pendingNtripConfirmations:new Set(),pendingLoweringCancellations:new Set(),canConfirmNtrip:true,escapeHtml:value=>String(value)});
  vm.runInContext(functions,context);
  const site={id:'tower',towerId:body.towerId,siteName:'US/DFW/Anna/Walmart-6963',units:[{id:'unit',status:'Active'}]};context.sites.push(site,{id:'sibling',towerId:'p2-tower-265',siteName:site.siteName,units:[{id:'sibling-unit',status:'Active'}]});
- assert.match(context.loweringControls(site),/class="lowering-request-button"/);
+ assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
  for(const status of ['Down','In progress','Choose','',undefined,'Unknown']){
-  site.units[0].status=status;assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"/);
+  site.units[0].status=status;assert.match(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
+  assert.match(context.loweringControls(site),/Cannot request lowering/);assert.match(context.loweringControls(site),/All RTK towers at this site must be Active/);
  }
  site.units[0].status='Active';context.pendingUnits.add('unit');
- assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"/);
- context.pendingUnits.clear();assert.match(context.loweringControls(site),/class="lowering-request-button"/);
+ assert.match(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
+ context.pendingUnits.clear();assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
  site.units[0].status='Down';context.ntripRequests.push({towerId:body.towerId,parentTs:'1700000000.000001',requester:'Viewer',createdAt:0,status:'pending',canCancel:true});
- const html=context.loweringControls(site);assert.doesNotMatch(html,/class="lowering-request-button"/);assert.match(html,/Confirm NTRIP disabled/);assert.match(html,/Cancel request/);
+ const html=context.loweringControls(site);assert.match(html,/class="lowering-request-button"[^>]*disabled/);assert.match(html,/Confirm NTRIP disabled/);assert.match(html,/Cancel request/);
 });
 
 test('UI checks every sibling even when a table filter hides it and waits for status saves',()=>{
