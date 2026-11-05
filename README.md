@@ -27,7 +27,7 @@ The development server normally uses `http://127.0.0.1:5173/`. Live Snowflake, S
 
 ## Current workflow
 
-1. A signed-in visitor requests lowering. Slack tags DFW GSSO on-call and the verified requester when a Slack identity can be matched.
+1. When all RTK towers at a site are Active (at least two identified), a signed-in visitor can request lowering. Slack tags DFW GSSO on-call and the verified requester when a Slack identity can be matched.
 2. The code stays held until an authorized person confirms NTRIP is disabled on the dashboard. The Slack button opens that signed-in confirmation page; the software does not disable NTRIP itself.
 3. The code is posted once into the original thread and queued for hourly cleanup after three hours, normally within 3–4 hours.
 4. Before code release starts, the requester or a dashboard editor can cancel the request. Cancellation deletes the stored Slack parent, removes approval controls, and blocks code release.
@@ -38,7 +38,7 @@ The two active cloud jobs run hourly. Monitoring does not require the dashboard 
 
 ## Source and deployment
 
-This handoff captures **published Site version 66**, source commit `2ce4a20139a6287a42f73a35e3f2b49de4a4bdea`, checked on November 5, 2026. [Snapshot provenance](docs/site-source-snapshot.json) records the original file hashes. Two copied operational guides are corrected to match the current behavior; application code is unchanged.
+This handoff captures **published Site version 67**, source commit `b52d8fb57f9b7e9802249ffd3717584f88f5492a`, checked on November 5, 2026. [Snapshot provenance](docs/site-source-snapshot.json) records the original file hashes. Two copied operational guides are corrected to match the current behavior; application code is unchanged.
 
 GitHub is a source/review handoff. A GitHub push does not publish the live Site, transfer Site ownership, copy runtime data, or transfer cloud jobs. Use the supported Sites workflow for the existing project, as described in the runbook.
 

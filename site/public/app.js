@@ -1032,7 +1032,12 @@ document.addEventListener('click', event => {
 });
 
 function canRequestTowerLowering(site) {
-  return site.units?.length > 0 && site.units.every(unit => unit.status === 'Active' && !pendingUnits.has(unit.id));
+  const location = String(site.siteName || '').trim().toLowerCase();
+  if (!location) return false;
+  // Use the entire loaded directory, including towers hidden by table filters.
+  const members = sites.filter(item => String(item.siteName || '').trim().toLowerCase() === location);
+  return members.length >= 2 && members.some(item => item.towerId === site.towerId) && members.every(item =>
+    item.units?.length > 0 && item.units.every(unit => unit.status === 'Active' && !pendingUnits.has(unit.id)));
 }
 
 function loweringControls(site) {

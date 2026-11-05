@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-05",
-  "publishedVersion": 66,
-  "sourceCommit": "2ce4a20139a6287a42f73a35e3f2b49de4a4bdea",
+  "publishedVersion": 67,
+  "sourceCommit": "b52d8fb57f9b7e9802249ffd3717584f88f5492a",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -58,7 +58,7 @@
     },
     {
       "path": "app/api/tower-lowering-requests/route.ts",
-      "sha256": "5783ee72915204e013173a936069021f9761190bbfae7b16f291e26030287228"
+      "sha256": "d1dc091332c4ad0757103e713c28a128ccc0f10626e32ce05d6cf98d724b132c"
     },
     {
       "path": "app/chatgpt-auth.ts",
@@ -373,6 +373,10 @@
       "sha256": "e5ed42b692fa3d5965a1a98988e9319f0aa478f701de64ca88186288f00fcdfd"
     },
     {
+      "path": "docs/lowering-eligibility.md",
+      "sha256": "4c2e5b075c10c5e1fc0e0c8b149f2431511bd5034498d29ed24d452b385a85b6"
+    },
+    {
       "path": "docs/slack-lock-code-cleanup.md",
       "sha256": "c7447a739182d4a0bfe8910064847abbc3af4082ded5c4ee5bb266d31f9d0d02"
     },
@@ -525,6 +529,10 @@
       "sha256": "d9eaf35c8b1fa6cc31e3a847b68bfec49bbb880dea5aed0b2867d88d026b0a0d"
     },
     {
+      "path": "lib/lowering-eligibility.ts",
+      "sha256": "3766e14fba2a2e6d7b918e05385540e9e01e14ccc9c975310fcb95cc27d05bb2"
+    },
+    {
       "path": "lib/ntrip-access.ts",
       "sha256": "d5f25db61d49cddcb95cd8f279ef272bc352b4e0272a163472a70c37cc224c50"
     },
@@ -582,7 +590,7 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "a16059535b7ffad1b19cf04004c780ee5401b0a94271fd7c3be1745fb7d7fa0c"
+      "sha256": "08ce16ecc93b95c5a49ccbe3e7df77657fdc557ce72041bf44558c1a9622cc0f"
     },
     {
       "path": "public/dashboard.html",
@@ -678,7 +686,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "b21d341fb3e062a804e66e26049ea13679b47f9cee7b4628370e103a32c323e5"
+      "sha256": "bc20999b791a93caa076449b4843e2afb0354b752d5714219ecaccadda565275"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",

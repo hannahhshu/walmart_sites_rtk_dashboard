@@ -2,6 +2,7 @@ import { getChatGPTUser } from "@/app/chatgpt-auth";
 import { sendLoweringThread } from "@/lib/slack-lock-codes";
 import { resolveRequesterSlackId } from "@/lib/slack-requesters";
 import { env } from "cloudflare:workers";
+import { getRtkSiteMembers } from "@/lib/lowering-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -34,16 +35,19 @@ export async function POST(request: Request) {
 
   try {
     if (!env.DB) return json({ error: "Dashboard storage is not available." }, 503);
-    const tower = await env.DB.prepare("SELECT rtk_status FROM tower_overrides WHERE tower_id = ?")
-      .bind(input.towerId).first<{ rtk_status: string | null }>();
+    const group = await getRtkSiteMembers(input.towerId);
+    if (!group) return json({ error: "This tower is no longer in the current RTK tower directory. Refresh the dashboard." }, 409);
+    if (group.towerIds.length < 2) return json({ error: "At least two RTK towers must be identified at this site before requesting lowering." }, 409);
+    const { results } = await env.DB.prepare(`SELECT tower_id, rtk_status FROM tower_overrides WHERE tower_id IN (${group.towerIds.map(() => "?").join(",")})`)
+      .bind(...group.towerIds).all<{ tower_id: string; rtk_status: string | null }>();
     // Towers without an override use the dashboard's existing Active default.
-    if ((tower?.rtk_status ?? "Active") !== "Active") {
-      return json({ error: "Tower lowering can only be requested when RTK status is Active. Refresh the dashboard to see the latest status." }, 409);
+    if (results.some(tower => (tower.rtk_status ?? "Active") !== "Active")) {
+      return json({ error: "All RTK towers at this site must be Active before requesting lowering. A tower is Not active or Surveying in progress. Refresh the dashboard to see the latest statuses." }, 409);
     }
     const requester = user.displayName.replace(/[\r\n\x00-\x1f]/g, " ").slice(0, 200);
     // Use only the platform-authenticated email, never a client-supplied handle.
     const requesterId = await resolveRequesterSlackId(user.email);
-    const result = await sendLoweringThread(input.towerId, input.siteName.trim(), requester, requesterId, user.email);
+    const result = await sendLoweringThread(input.towerId, group.siteName, requester, requesterId, user.email);
     return json(requesterId ? result : { ...result, warning: [result.warning,
       "Your Slack account could not be matched; the request was sent with your name without a Slack ping."].filter(Boolean).join(" ") });
   } catch (error) {

@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 5, 2026**, at Sites version **66**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 5, 2026**, at Sites version **67**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -70,3 +70,7 @@ Hourly monitoring remains enabled. Survey reminders and 24-hour completion follo
 ## Version 66: dock and position audit
 
 Dock association now uses unambiguous active OBS bay assignments for both dashboard and monitor. The query returned 38 RTK-tagged towers, 37 docks assigned to 19 towers, and position readings for all 19 dock-associated towers. The remaining 19 have no dock in the current source; they remain visible with an explicit reason and no inferred position. Removed the obsolete Kaufman dock-197 association, scoped latest-ZIP queries to the assigned docks, and added Dallas-time position timestamps. See [source audit and unresolved assets](../site/docs/dock-position-data.md).
+
+## Version 67: site-wide lowering eligibility
+
+New lowering requests require at least two identified RTK towers at the site, with every RTK tower Active. Any Not active or Surveying in progress status blocks all new-request buttons at that site, even if filters hide the sibling. The POST handler independently resolves current site membership through Snowflake and checks the saved D1 statuses; unverifiable membership blocks sending. Existing confirmations/cancellations and monitoring remain intact. See [lowering eligibility](../site/docs/lowering-eligibility.md).

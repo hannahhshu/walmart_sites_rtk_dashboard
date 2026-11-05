@@ -156,7 +156,8 @@ function harness() {
   const db = new DatabaseSync(':memory:');
   for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
   let user={displayName:'Dashboard Viewer',email:'hannah.shu@flyzipline.com'}, now=Date.now(), serial=0, failure='';
-  const calls=[],lookups=[];
+  const calls=[],lookups=[],directoryCalls=[];
+  let directoryRows=[['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-265','US/DFW/Anna/Walmart-6963']];
   const env={DB:{prepare(sql){const statement=db.prepare(sql);const wrap=(args=[])=>({bind(...values){return wrap(values)},async first(){return statement.get(...args)||null},async all(){return {results:statement.all(...args)}},async run(){return {meta:{changes:Number(statement.run(...args).changes)}}}});return wrap();}},SECRET_SLACK_BOT_TOKEN:{get:async()=> 'xoxb-fixture-only'},SECRET_SLACK_WEBHOOK_URL:{get:async()=> 'https://hooks.slack.com/services/fixture-only'}};
   class Clock extends Date { static now(){return now;} }
   const modules={};
@@ -174,10 +175,10 @@ function harness() {
       if(failure==='missing-parent' && method==='chat.delete')return Response.json({ok:false,error:'message_not_found'});if(method===failure)return Response.json({ok:false,error:'ratelimited'});
       if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
       return Response.json({ok:true,channel:'C0C4DH5MTHB',ts:'1700000000.'+String(++serial).padStart(6,'0')});
-    },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){throw new Error('No source query expected')}};if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
-  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');
+    },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
+  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');
   modules.observations=load('../lib/tower-observations.ts');const monitor=load('../lib/tower-monitor.ts');
-  return {db,calls,lookups,...modules.requesters,...modules.slack,...monitor,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
+  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
  const response=await route.POST(req);if(response.status!==200)return response;
  const result=await response.json();if(!result.awaitingConfirmation)return Response.json(result);
  const released=await modules.slack.confirmNtripDisabled(result.parentTs,'hannah.shu@flyzipline.com');
@@ -202,6 +203,43 @@ test('only Active RTK status can start a request, including when a stale browser
  }finally{h.db.close()}
 });
 
+test('an inactive sibling blocks either tower, including stale browsers and spoofed site names',async()=>{
+ const h=harness();try{
+  for(const status of ['Down','In progress','Choose','Unknown','']){
+   h.db.prepare('INSERT OR REPLACE INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run('p2-tower-265',status,'test');
+   assert.equal((await h.post(request())).status,409);
+   assert.equal((await h.post(request({...body,towerId:'p2-tower-265'}))).status,409);
+   assert.equal((await h.post(request({...body,siteName:'US/DFW/Bedford/Walmart-1178'}))).status,409);
+  }
+  assert.equal(h.calls.length,0);assert.equal(h.lookups.length,0);
+  h.db.prepare("UPDATE tower_overrides SET rtk_status='Active' WHERE tower_id='p2-tower-265'").run();
+  assert.equal((await h.post(request())).status,200);
+  assert.equal((await h.post(request({...body,towerId:'p2-tower-265'}))).status,200);
+ }finally{h.db.close()}
+});
+
+test('all RTK siblings count at a three-tower site, while a different store never blocks it',async()=>{
+ const h=harness();try{
+  h.directory([['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-265','US/DFW/Anna/Walmart-6963'],['p2-tower-266','US/DFW/Anna/Walmart-6963'],['p2-tower-139','US/DFW/Bedford/Walmart-1178']]);
+  h.db.prepare('INSERT INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run('p2-tower-139','Down','test');
+  assert.equal((await h.post(request())).status,200);
+  h.db.prepare('INSERT INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run('p2-tower-266','In progress','test');
+  assert.equal((await h.post(request())).status,409);assert.equal(h.calls.length,1);
+ }finally{h.db.close()}
+});
+
+test('unavailable or invalid source membership fails closed without a Slack post',async()=>{
+ const h=harness();try{
+  h.fail('tower-directory');assert.equal((await h.post(request())).status,502);h.fail('');
+  for(const rows of [[],[['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-264','US/DFW/Bedford/Walmart-1178']],[['bad','US/DFW/Anna/Walmart-6963']]]){
+   h.directory(rows);assert.equal((await h.post(request())).status,502);
+  }
+  h.directory([['p2-tower-264','US/DFW/Anna/Walmart-6963']]);assert.equal((await h.post(request())).status,409);
+  h.directory([['p2-tower-139','US/DFW/Bedford/Walmart-1178'],['p2-tower-140','US/DFW/Bedford/Walmart-1178']]);assert.equal((await h.post(request())).status,409);
+  assert.equal(h.calls.length,0);assert.equal(h.lookups.length,0);
+ }finally{h.db.close()}
+});
+
 test('status changes do not strand an existing request: authorized confirmation and cancellation remain available',async()=>{
  const h=harness();try{
   h.code();h.healthy();const first=await(await h.post(request())).json();
@@ -217,9 +255,9 @@ test('status changes do not strand an existing request: authorized confirmation 
 test('lowering request UI hides the button for every non-Active status and while status is saving',()=>{
  const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const functions=source.slice(source.indexOf('function canRequestTowerLowering('),source.indexOf('\nasync function cancelLoweringRequest(',source.indexOf('function canRequestTowerLowering(')));
- const context=vm.createContext({ntripRequests:[],pendingUnits:new Set(),pendingLoweringRequests:new Set(),pendingNtripConfirmations:new Set(),pendingLoweringCancellations:new Set(),canConfirmNtrip:true,escapeHtml:value=>String(value)});
+ const context=vm.createContext({sites:[],ntripRequests:[],pendingUnits:new Set(),pendingLoweringRequests:new Set(),pendingNtripConfirmations:new Set(),pendingLoweringCancellations:new Set(),canConfirmNtrip:true,escapeHtml:value=>String(value)});
  vm.runInContext(functions,context);
- const site={id:'tower',towerId:body.towerId,units:[{id:'unit',status:'Active'}]};
+ const site={id:'tower',towerId:body.towerId,siteName:'US/DFW/Anna/Walmart-6963',units:[{id:'unit',status:'Active'}]};context.sites.push(site,{id:'sibling',towerId:'p2-tower-265',siteName:site.siteName,units:[{id:'sibling-unit',status:'Active'}]});
  assert.match(context.loweringControls(site),/class="lowering-request-button"/);
  for(const status of ['Down','In progress','Choose','',undefined,'Unknown']){
   site.units[0].status=status;assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"/);
@@ -229,6 +267,23 @@ test('lowering request UI hides the button for every non-Active status and while
  context.pendingUnits.clear();assert.match(context.loweringControls(site),/class="lowering-request-button"/);
  site.units[0].status='Down';context.ntripRequests.push({towerId:body.towerId,parentTs:'1700000000.000001',requester:'Viewer',createdAt:0,status:'pending',canCancel:true});
  const html=context.loweringControls(site);assert.doesNotMatch(html,/class="lowering-request-button"/);assert.match(html,/Confirm NTRIP disabled/);assert.match(html,/Cancel request/);
+});
+
+test('UI checks every sibling even when a table filter hides it and waits for status saves',()=>{
+ const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const fn=source.slice(source.indexOf('function canRequestTowerLowering('),source.indexOf('\nfunction loweringControls('));
+ const site=(id,name='US/DFW/Anna/Walmart-6963')=>({towerId:id,siteName:name,units:[{id,status:'Active'}]});
+ const a=site('p2-tower-264'),b=site('p2-tower-265'),c=site('p2-tower-266'),other=site('p2-tower-139','US/DFW/Bedford/Walmart-1178');
+ const context=vm.createContext({sites:[a,b],pendingUnits:new Set()});vm.runInContext(fn,context);
+ assert.equal(context.canRequestTowerLowering(a),true);assert.equal(context.canRequestTowerLowering(b),true);
+ for(const status of ['Down','In progress','Unknown',undefined]){
+  b.units[0].status=status;assert.equal(context.canRequestTowerLowering(a),false);assert.equal(context.canRequestTowerLowering(b),false);
+ }
+ b.units[0].status='Active';context.pendingUnits.add(b.towerId);assert.equal(context.canRequestTowerLowering(a),false);
+ context.pendingUnits.clear();context.sites.push(c,other);other.units[0].status='Down';assert.equal(context.canRequestTowerLowering(a),true);
+ c.units[0].status='In progress';assert.equal(context.canRequestTowerLowering(a),false);assert.equal(context.canRequestTowerLowering(b),false);
+ c.units[0].status='Active';assert.equal(context.canRequestTowerLowering(a),true);
+ context.sites=[a];assert.equal(context.canRequestTowerLowering(a),false);
 });
 
 test('Jason is mentioned using his verified Slack ID even while email lookup lacks approval',async()=>{
@@ -255,7 +310,7 @@ test('requester mention follows authenticated email, preserves plain code replie
   const response=await h.postThenConfirm(request({...body,siteName:'/US/<@U0UNWANTED>/Walmart-6963'}));assert.equal(response.status,200);
   const [parent,code]=h.calls;assert.match(parent.payload.text,/Requested by: <@U0B77GTV1CG>/);
   assert.match(parent.payload.text,/<!subteam\^S0BJF5XERRN\|dfw-gsso-oncall>/);assert.equal(parent.payload.mrkdwn,true);
-  assert.match(parent.payload.text,/&lt;@U0UNWANTED&gt;/);assert.equal(parent.payload.blocks[0].text.type,'mrkdwn');
+  assert.ok(!parent.payload.text.includes('U0UNWANTED'));assert.match(parent.payload.text,/US\/DFW\/Anna\/Walmart-6963/);assert.equal(parent.payload.blocks[0].text.type,'mrkdwn');
   assert.equal(code.payload.blocks[0].text.type,'plain_text');assert.equal(code.payload.thread_ts,'1700000000.000001');
   const before=h.calls.length;const invalid=await h.postThenConfirm(request({...body,requesterId:'U0UNWANTED'}));assert.equal(invalid.status,400);assert.equal(h.calls.length,before);
  }finally{h.db.close()}
