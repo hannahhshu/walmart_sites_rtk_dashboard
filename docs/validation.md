@@ -1,6 +1,6 @@
 # Handoff validation
 
-Validated on November 6, 2026 against published Site version 75, source commit `97cf0305427b43494259a4e37a0a272a133fdfc7`.
+Validated on November 6, 2026 against published Site version 76, source commit `7a01df1ff69331a6b2e89ba9c90b7e5b7d67d01e`.
 
 - Exported 185 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.
@@ -28,3 +28,7 @@ All 38 lowering-request and notification tests passed, including request group m
 ## Version 75 verification (November 6)
 
 The full suite passed before the final stable-identity refinement; all affected 49 request/claim tests passed after that refinement and the explicit migration-preservation test. There are 74 source tests. TypeScript, JavaScript syntax, whitespace checks, and the supported build passed with clean dependencies. A synthetic local browser preview verified link loading, explicit confirmation, saved volunteer display, and claim-button removal. No real Slack test claim, approval, cancellation, or Snowflake change was made. Post-publication monitor health had no error and automatic requester matching remained healthy.
+
+## Version 76 verification
+
+All 52 affected tests passed, including fixed test-channel routing, test/operational queue separation, owner-only fixture creation, duplicate-creation protection, and claim/preview threading. TypeScript, JavaScript syntax, whitespace checks, and the supported production build passed. A live test parent was requested in the user-authorized test channel; inspect its thread for the manual claim result.

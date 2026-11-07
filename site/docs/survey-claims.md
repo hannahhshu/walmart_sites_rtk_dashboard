@@ -29,3 +29,9 @@ Buttons appear on newly posted survey reminders. Old Slack reminders are not rew
 - test/lowering-request.test.mjs: concurrency, identity, read-only GET, notification failure, thread and cycle behavior.
 
 The prior source checkout contains unrelated unpublished native Slack interaction work. This feature was implemented from published v74 in a separate checkout and does not enable that work. Claim buttons intentionally open the dashboard.
+
+## Isolated channel test
+
+The owner-only POST /api/survey-claims/test can create a synthetic survey in #rtk-bot-test (C0CF79RJJCD), using a UUID requestId and action create. The fixed test prefix test-survey distinguishes fixtures from genuine cycles. A caller cannot supply a tower or channel. Placeholder IDs are persisted before posting; uncertain creation must be inspected and is never blindly repeated. Test messages say THIS IS A TEST and do not mention the resurveyor group or request real work.
+
+Test claim links use the normal authenticated claim confirmation. A test row may target only the fixed test channel; real rows continue to require the active production channel. Production monitor queues/counts explicitly exclude test IDs. The owner can use action followup to post one immediate labeled 24-hour-message preview in that same test thread after a claim. This does not change the real timer or create observations, NTRIP approvals, lock-code jobs, or work orders.

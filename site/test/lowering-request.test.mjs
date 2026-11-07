@@ -213,9 +213,9 @@ function harness(channel = 'C0C4DH5MTHB') {
       if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
       return Response.json({ok:true,channel:payload.channel,ts:'1700000000.'+String(++serial).padStart(6,'0')});
     },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
-  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');
+  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');const surveyTest=load('../app/api/survey-claims/test/route.ts');
   modules.observations=load('../lib/tower-observations.ts');const monitor=load('../lib/tower-monitor.ts');
-  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
+  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,createSurveyTest:surveyTest.POST,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
  const response=await route.POST(req);if(response.status!==200)return response;
  const result=await response.json();if(!result.awaitingConfirmation)return Response.json(result);
  const released=await modules.slack.confirmNtripDisabled(result.parentTs,'hannah.shu@flyzipline.com');
@@ -588,4 +588,32 @@ test('the additive survey migration preserves existing queued cycle data with un
   const before=db.prepare('SELECT * FROM tower_survey_followups').get();db.exec(fs.readFileSync(new URL('../drizzle/0013_brainy_silvermane.sql',import.meta.url),'utf8'));const after=db.prepare('SELECT * FROM tower_survey_followups').get();
   for(const key of Object.keys(before))assert.equal(after[key],before[key]);assert.equal(after.claimed_by,null);assert.equal(after.claim_notice_state,null);assert.equal(after.reminder_text,null);
  }finally{db.close()}
+});
+
+const testId='aabbccdd-1234-4321-abcd-123456789abc';
+const testSurveyRequest=(action='create',extra={})=>new Request('https://site.test/api/survey-claims/test',{method:'POST',headers:{origin:'https://site.test'},body:JSON.stringify({requestId:testId,action,...extra})});
+test('owner test survey stays in the test channel, excludes operational queues and preserves the real monitor',async()=>{
+ const h=harness();try{
+  await surveyFixture(h);const real=h.db.prepare('SELECT * FROM tower_survey_followups').get();const initial=h.calls.length;
+  const response=await h.createSurveyTest(testSurveyRequest());assert.equal(response.status,200,await response.clone().text());const fixture=await response.json();assert.equal(fixture.testOnly,true);assert.match(fixture.id,/^test-survey:/);assert.match(fixture.slackUrl,/C0CF79RJJCD/);
+  const parent=h.calls.at(-1);assert.equal(parent.payload.channel,'C0CF79RJJCD');assert.match(parent.payload.text,/THIS IS A TEST/);assert.doesNotMatch(parent.payload.text,/<@|<!subteam/);assert.equal(new URL(parent.payload.blocks[1].elements[0].url).searchParams.get('surveyClaim'),fixture.id);
+  await h.createSurveyTest(testSurveyRequest());assert.equal(h.calls.length,initial+1);assert.equal((await h.surveyFollowupStatus()).pending,1);
+  const claim=await h.claim(surveyRequest(fixture.id));assert.equal(claim.status,200);assert.ok(h.calls.slice(initial).every(call=>call.payload.channel==='C0CF79RJJCD'));assert.match(h.calls.at(-2).payload.text,/THIS IS A TEST/);assert.match(h.calls.at(-2).payload.text,/do not create a real work order/);
+  const noticeCount=h.calls.length;assert.equal((await h.createSurveyTest(testSurveyRequest('followup'))).status,200);assert.match(h.calls.at(-1).payload.text,/THIS IS A TEST.*<@U0BUG9BS6Q3>/);assert.equal(h.calls.at(-1).payload.thread_ts,parent.payload.thread_ts||h.db.prepare('SELECT parent_ts FROM tower_survey_followups WHERE id=?').get(fixture.id).parent_ts);
+  await h.createSurveyTest(testSurveyRequest('followup'));assert.equal(h.calls.length,noticeCount+1);
+  h.advance(25*60*60_000);assert.equal(await h.sendDueSurveyFollowups(),1);assert.equal(h.calls.at(-1).payload.channel,'C0C4DH5MTHB');
+  assert.equal(h.db.prepare('SELECT due_at FROM tower_survey_followups WHERE id=?').get(real.id).due_at,real.due_at);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_alert_monitor').get().n,0);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_overrides').get().n,0);
+ }finally{h.db.close()}
+});
+test('test fixture creation is owner-only and rejects custom destinations and real survey IDs',async()=>{
+ const h=harness();try{
+  h.anonymous();assert.equal((await h.createSurveyTest(testSurveyRequest())).status,403);h.signInAs('gio.baena@flyzipline.com');assert.equal((await h.createSurveyTest(testSurveyRequest())).status,403);
+  h.signInAs('hannah.shu@flyzipline.com');assert.equal((await h.createSurveyTest(testSurveyRequest('create',{channel:'C0C4DH5MTHB'}))).status,400);assert.equal((await h.createSurveyTest(testSurveyRequest('create',{requestId:'p2-tower-264:1700000000000'}))).status,400);assert.equal((await h.createSurveyTest(testSurveyRequest('followup'))).status,409);assert.equal(h.calls.length,0);
+ }finally{h.db.close()}
+});
+test('an uncertain test parent cannot be duplicated and a test row cannot claim an original-channel message',async()=>{
+ const h=harness();try{
+  h.fail('chat.postMessage');assert.equal((await h.createSurveyTest(testSurveyRequest())).status,409);const before=h.calls.length;h.fail('');assert.equal((await h.createSurveyTest(testSurveyRequest())).status,409);assert.equal(h.calls.length,before);
+  h.db.prepare('DELETE FROM tower_survey_followups').run();const fixture=await(await h.createSurveyTest(testSurveyRequest())).json();h.db.prepare("UPDATE tower_survey_followups SET channel_id='C0C4DH5MTHB' WHERE id=?").run(fixture.id);const count=h.calls.length;assert.equal((await h.claim(surveyRequest(fixture.id))).status,409);assert.equal(h.calls.length,count);
+ }finally{h.db.close()}
 });

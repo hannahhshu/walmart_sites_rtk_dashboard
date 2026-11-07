@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 6, 2026**, at Sites version **75**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 6, 2026**, at Sites version **76**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -100,3 +100,7 @@ The How to use guide now explains summary cards, equipment, search/filtering, mi
 New raised-survey reminders include I’ll do this survey. The Slack URL opens an authenticated dashboard confirmation; GET and link opening never claim. One stable Sites user ID reserves each cycle with a verified Slack mention. The bot replies in the same thread asking MX shift leads to create/assign the work order, labels the reminder with its volunteer, removes the claim action, and addresses the existing 24-hour follow-up to that person. Unclaimed cycles still tag @rtk-resurveyors. Claims grant no editor/NTRIP permission and create no Zerp records. See [survey claims](../site/docs/survey-claims.md).
 
 Reconciled from published v74 in a clean checkout. Delivery remains C0C4DH5MTHB. Migration 0012 retains historical follow-up channels; 0013 only adds nullable claim fields. Unpublished native Slack interaction work in the previous checkout was left untouched.
+
+## Version 76: isolated survey test
+
+An owner-only test action posts a synthetic survey in #rtk-bot-test. The real claim flow works on that test row, with explicit TEST labels and no real work request. Test IDs are excluded from hourly follow-up sending and counts. Real claims retain their original-channel checks. The owner can explicitly preview the 24-hour follow-up in the same test thread after claiming. Normal operational routing, source observations, and equipment overrides remain intact. See [survey claims](../site/docs/survey-claims.md).

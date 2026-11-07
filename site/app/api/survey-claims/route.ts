@@ -3,7 +3,7 @@ import { getSurveyClaim, claimSurvey } from "@/lib/slack-lock-codes";
 import { resolveRequesterSlackId } from "@/lib/slack-requesters";
 export const dynamic = "force-dynamic";
 const json = (body:object,status=200) => Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
-const validId = (id:unknown): id is string => typeof id === "string" && /^p2-tower-\d{1,8}:\d{10,16}$/.test(id);
+const validId = (id:unknown): id is string => typeof id === "string" && /^(?:p2-tower-\d{1,8}:\d{10,16}|test-survey:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(id);
 export async function GET(request:Request) {
   const user = await getChatGPTUser();
   if (!user) return json({error:"Sign in to view this survey."},401);
