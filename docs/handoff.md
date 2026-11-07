@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 6, 2026**, at Sites version **77**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 6, 2026**, at Sites version **78**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -108,3 +108,7 @@ An owner-only test action posts a synthetic survey in #rtk-bot-test. The real cl
 ## Version 77: owner browser test form
 
 The authenticated owner can open /api/survey-claims/test to view a read-only page and explicitly submit a form to post the fixed-channel test. The page creates no message until submission. It shares the idempotent request ID and endpoint with the JSON test action. This avoids relying on an external HTTPS client for live QA.
+
+## Version 78: iframe workflow links
+
+A live test exposed that the outer Site page retained Slack query parameters while its same-origin dashboard iframe had none. workflowQueryValue now reads a local workflow ID first, then the same-origin parent query, with a guarded fallback for cross-origin parents. Both surveyClaim and ntripRequest use it; server authentication and explicit POST confirmation remain authoritative. A focused regression covers this actual wrapper path. The test message was posted by RTK Survery only in #rtk-bot-test at 1794012209.124459.

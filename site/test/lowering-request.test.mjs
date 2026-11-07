@@ -626,3 +626,12 @@ test('owner browser test form is read-only until an explicit same-origin submit 
   h.signInAs('other@flyzipline.com');assert.equal((await h.readSurveyTest(req)).status,403);assert.equal((await h.createSurveyTest(form())).status,403);
  }finally{h.db.close()}
 });
+
+test('Slack workflow links survive the Site iframe wrapper without mutating parent state',()=>{
+ const js=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');const helper=js.slice(js.indexOf('function workflowQueryValue'),js.indexOf('\n}',js.indexOf('function workflowQueryValue'))+2);
+ const run=(local,parent)=>vm.runInNewContext(helper+';[workflowQueryValue("surveyClaim"),workflowQueryValue("ntripRequest")]',{URLSearchParams,location:{search:local},window:{parent:{location:{search:parent}}}});
+ assert.deepEqual(Array.from(run('','?surveyClaim=test-survey%3Aabc&ntripRequest=request-123')),['test-survey:abc','request-123']);
+ assert.deepEqual(Array.from(run('?surveyClaim=local','?surveyClaim=parent')),['local',null]);
+ const blocked={};Object.defineProperty(blocked,'location',{get(){throw new Error('cross origin')}});assert.equal(vm.runInNewContext(helper+';workflowQueryValue("surveyClaim")',{URLSearchParams,location:{search:''},window:{parent:blocked}}),null);
+ assert.match(js,/const linkedSurveyId = workflowQueryValue\('surveyClaim'\)/);assert.match(js,/const id = workflowQueryValue\('ntripRequest'\)/);
+});

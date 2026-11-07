@@ -1,3 +1,10 @@
+// Workflow links land on the outer Site page; the dashboard runs in a same-origin iframe.
+function workflowQueryValue(name) {
+  const local = new URLSearchParams(location.search).get(name);
+  if (local) return local;
+  try { return new URLSearchParams(window.parent.location.search).get(name); }
+  catch { return null; }
+}
 const $ = (selector, root = document) => root.querySelector(selector);
 const sitesBody = $('#sites-body');
 const filterPanel = $('.filter-panel');
@@ -1009,7 +1016,7 @@ async function refreshNtripRequests() {
 }
 
 function renderLinkedNtripRequest() {
-  const id = new URLSearchParams(location.search).get('ntripRequest');
+  const id = workflowQueryValue('ntripRequest');
   if (!id) return;
   let panel = document.getElementById('ntrip-linked-request');
   if (!panel) {
@@ -1289,7 +1296,7 @@ $('#dashboard-info-dialog').addEventListener('click', event => {
 // Slack links only open this panel. Ownership changes require explicit POST confirmation.
 let surveyClaimBusy = false;
 let linkedSurvey = null;
-const linkedSurveyId = new URLSearchParams(location.search).get('surveyClaim');
+const linkedSurveyId = workflowQueryValue('surveyClaim');
 async function refreshLinkedSurvey() {
   if (!linkedSurveyId || surveyClaimBusy) return;
   let panel = document.getElementById('survey-linked-claim');
