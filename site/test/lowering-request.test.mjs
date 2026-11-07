@@ -199,7 +199,7 @@ function harness(channel = 'C0C4DH5MTHB') {
   class Clock extends Date { static now(){return now;} }
   const modules={};
   function load(path){const exports={};let input=fs.readFileSync(new URL(path,import.meta.url),'utf8');if(path==='../lib/slack-lock-codes.ts')input=input.replace(/const CHANNEL: string = "[^"]+";/,`const CHANNEL: string = "${channel}";`);const source=ts.transpileModule(input,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-    vm.runInNewContext(source,{exports,Error,Response,URL,AbortSignal,crypto,Date:Clock,fetch:async(url,options)=>{
+    vm.runInNewContext(source,{exports,Error,Response,URL,URLSearchParams,AbortSignal,crypto,Date:Clock,fetch:async(url,options)=>{
       assert.equal(options.redirect,'manual');const parsed=new URL(url),method=parsed.pathname.split('/').at(-1);
       if(method==='users.lookupByEmail') {
         assert.equal(options.method,'GET');const email=parsed.searchParams.get('email');lookups.push(email);
@@ -215,7 +215,7 @@ function harness(channel = 'C0C4DH5MTHB') {
     },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
   modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');const surveyTest=load('../app/api/survey-claims/test/route.ts');
   modules.observations=load('../lib/tower-observations.ts');const monitor=load('../lib/tower-monitor.ts');
-  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,createSurveyTest:surveyTest.POST,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
+  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,readSurveyTest:surveyTest.GET,createSurveyTest:surveyTest.POST,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
  const response=await route.POST(req);if(response.status!==200)return response;
  const result=await response.json();if(!result.awaitingConfirmation)return Response.json(result);
  const released=await modules.slack.confirmNtripDisabled(result.parentTs,'hannah.shu@flyzipline.com');
@@ -615,5 +615,14 @@ test('an uncertain test parent cannot be duplicated and a test row cannot claim 
  const h=harness();try{
   h.fail('chat.postMessage');assert.equal((await h.createSurveyTest(testSurveyRequest())).status,409);const before=h.calls.length;h.fail('');assert.equal((await h.createSurveyTest(testSurveyRequest())).status,409);assert.equal(h.calls.length,before);
   h.db.prepare('DELETE FROM tower_survey_followups').run();const fixture=await(await h.createSurveyTest(testSurveyRequest())).json();h.db.prepare("UPDATE tower_survey_followups SET channel_id='C0C4DH5MTHB' WHERE id=?").run(fixture.id);const count=h.calls.length;assert.equal((await h.claim(surveyRequest(fixture.id))).status,409);assert.equal(h.calls.length,count);
+ }finally{h.db.close()}
+});
+
+test('owner browser test form is read-only until an explicit same-origin submit and cannot duplicate a test',async()=>{
+ const h=harness();try{
+  const req=new Request('https://site.test/api/survey-claims/test?requestId='+testId);const page=await h.readSurveyTest(req);assert.equal(page.status,200);assert.match(await page.text(),/Post test survey in #rtk-bot-test/);assert.equal(h.calls.length,0);
+  const form=()=>new Request('https://site.test/api/survey-claims/test',{method:'POST',headers:{origin:'https://site.test','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({requestId:testId,action:'create'})});
+  assert.equal((await h.createSurveyTest(form())).status,303);assert.equal(h.calls.length,1);assert.equal(h.calls[0].payload.channel,'C0CF79RJJCD');assert.equal((await h.createSurveyTest(form())).status,303);assert.equal(h.calls.length,1);
+  h.signInAs('other@flyzipline.com');assert.equal((await h.readSurveyTest(req)).status,403);assert.equal((await h.createSurveyTest(form())).status,403);
  }finally{h.db.close()}
 });

@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 6, 2026**, at Sites version **76**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 6, 2026**, at Sites version **77**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -104,3 +104,7 @@ Reconciled from published v74 in a clean checkout. Delivery remains C0C4DH5MTHB.
 ## Version 76: isolated survey test
 
 An owner-only test action posts a synthetic survey in #rtk-bot-test. The real claim flow works on that test row, with explicit TEST labels and no real work request. Test IDs are excluded from hourly follow-up sending and counts. Real claims retain their original-channel checks. The owner can explicitly preview the 24-hour follow-up in the same test thread after claiming. Normal operational routing, source observations, and equipment overrides remain intact. See [survey claims](../site/docs/survey-claims.md).
+
+## Version 77: owner browser test form
+
+The authenticated owner can open /api/survey-claims/test to view a read-only page and explicitly submit a form to post the fixed-channel test. The page creates no message until submission. It shares the idempotent request ID and endpoint with the JSON test action. This avoids relying on an external HTTPS client for live QA.

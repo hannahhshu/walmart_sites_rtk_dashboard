@@ -1,6 +1,6 @@
 # Handoff validation
 
-Validated on November 6, 2026 against published Site version 76, source commit `7a01df1ff69331a6b2e89ba9c90b7e5b7d67d01e`.
+Validated on November 6, 2026 against published Site version 77, source commit `eacc321202b01362a8e34a34ecf6498d3a585c45`.
 
 - Exported 185 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.
@@ -32,3 +32,5 @@ The full suite passed before the final stable-identity refinement; all affected 
 ## Version 76 verification
 
 All 52 affected tests passed, including fixed test-channel routing, test/operational queue separation, owner-only fixture creation, duplicate-creation protection, and claim/preview threading. TypeScript, JavaScript syntax, whitespace checks, and the supported production build passed. A live test parent was requested in the user-authorized test channel; inspect its thread for the manual claim result.
+
+The owner browser form passed its focused test: GET is read-only, a same-origin form submit creates one test, repeated submission cannot duplicate it, and other users are denied. TypeScript and production build passed.
