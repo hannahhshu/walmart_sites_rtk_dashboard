@@ -85,6 +85,10 @@ Use the Sites skill's supported recovery flow on a failed publish. An earlier mi
 
 ## Take a survey
 
-Select I’ll do this survey on a new Slack survey reminder, verify the cycle on the signed-in dashboard, and explicitly confirm. A verified Slack identity is required. Only one volunteer can reserve a cycle. MX shift leads still create/assign the Zerp work order and share its link in the thread. Opening the link alone does nothing.
+Select I’ll do this survey on a new Slack survey reminder, verify the cycle on the signed-in dashboard, and explicitly confirm. A strictly verified Slack identity and current @rtk-resurveyors membership are required. Only one volunteer can reserve a cycle. MX shift leads still create/assign the Zerp work order and share its link in the thread. Opening the link alone does nothing.
 
 Uncertain claim delivery stays reserved and must not be automatically reposted. Definitive bot-access failures allow only the same volunteer to retry. Repeating a successful claim can retry its idempotent reminder update without reposting the notice. No release/reassignment UI is implemented. See [claim recovery boundaries](../site/docs/survey-claims.md).
+
+## Group-derived dashboard editing
+
+Current @rtk-resurveyors members have dashboard editing access in addition to both workflow buttons. They do not gain Add editor/access-management rights. Removal revokes group-only rights; separately granted editing stays intact. If Slack membership cannot be read, group-only editing and both workflow actions are blocked. Original/individual editors retain editing. The bot requires only group-read access, not editing access to the dashboard.

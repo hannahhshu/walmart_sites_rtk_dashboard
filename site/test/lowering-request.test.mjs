@@ -194,7 +194,7 @@ function harness(channel = 'C0C4DH5MTHB') {
   for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql','0012_slack_followup_channel.sql','0013_brainy_silvermane.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
   let user={userId:'id:hannah.shu@flyzipline.com',displayName:'Dashboard Viewer',email:'hannah.shu@flyzipline.com'}, now=Date.now(), serial=0, failure='';
   const calls=[],lookups=[],directoryCalls=[],accessCalls=[];
-  let groupMembers=["U0BUG9BS6Q3","U0A2A8F74MB","U0BLVJCGWFK","U0BLPEF0ETU","U0VICENTE1"];
+  let groupMembers=["U0BUG9BS6Q3","U0A2A8F74MB","U0BLVJCGWFK","U0BLPEF0ETU","U0VICENTE1","U0AS8CQSE02"];
   let directoryRows=[['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-265','US/DFW/Anna/Walmart-6963']];
   const env={DB:{prepare(sql){const statement=db.prepare(sql);const wrap=(args=[])=>({bind(...values){return wrap(values)},async first(){return statement.get(...args)||null},async all(){return {results:statement.all(...args)}},async run(){return {meta:{changes:Number(statement.run(...args).changes)}}}});return wrap();}},SECRET_SLACK_BOT_TOKEN:{get:async()=> 'xoxb-fixture-only'},SECRET_SLACK_WEBHOOK_URL:{get:async()=> 'https://hooks.slack.com/services/fixture-only'}};
   class Clock extends Date { static now(){return now;} }
@@ -221,9 +221,9 @@ function harness(channel = 'C0C4DH5MTHB') {
       if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
       return Response.json({ok:true,channel:payload.channel,ts:'1700000000.'+String(++serial).padStart(6,'0')});
     },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
-  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.access=load('../lib/ntrip-access.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');const surveyTest=load('../app/api/survey-claims/test/route.ts');
+  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.access=load('../lib/ntrip-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');const surveyTest=load('../app/api/survey-claims/test/route.ts');
   modules.observations=load('../lib/tower-observations.ts');const monitor=load('../lib/tower-monitor.ts');
-  return {db,calls,lookups,directoryCalls,accessCalls,members(ids){groupMembers=ids},...modules.access,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,readSurveyTest:surveyTest.GET,createSurveyTest:surveyTest.POST,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
+  return {db,calls,lookups,directoryCalls,accessCalls,members(ids){groupMembers=ids},...modules.access,...modules.editors,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,readSurveyTest:surveyTest.GET,createSurveyTest:surveyTest.POST,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
  const response=await route.POST(req);if(response.status!==200)return response;
  const result=await response.json();if(!result.awaitingConfirmation)return Response.json(result);
  const released=await modules.slack.confirmNtripDisabled(result.parentTs,'hannah.shu@flyzipline.com');
@@ -544,7 +544,7 @@ test('a viewer claims once and is mentioned in the thread, while completion foll
   const notice=h.calls.find(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text));assert.equal(notice.payload.thread_ts,row.parent_ts);assert.match(notice.payload.text,/<@U0AS8CQSE02>/);assert.match(notice.payload.text,/MX shift leads.*create and assign.*Zerp/);
   const update=h.calls.find(c=>c.method==='chat.update');assert.equal(update.payload.ts,row.reminder_ts);assert.equal(update.payload.channel,row.channel_id);assert.equal(update.payload.blocks.some(b=>b.type==='actions'),false);assert.match(update.payload.text,/Survey volunteer: <@U0AS8CQSE02>/);
   const posts=h.calls.filter(c=>c.method==='chat.postMessage').length;await h.claim(surveyRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,posts);
-  h.signInAs('other@flyzipline.com');assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,'id:gio.baena@flyzipline.com');
+  h.signInAs('other@flyzipline.com');assert.equal((await h.claim(surveyRequest(row.id))).status,403);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,'id:gio.baena@flyzipline.com');
   const info=await(await h.readClaim(new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id)))).json();assert.equal(info.canClaim,false);assert.equal(info.isMine,false);assert.equal('claimed_by' in info,false);assert.equal('email' in info,false);
   h.advance(24*60*60_000);assert.equal(await h.sendDueSurveyFollowups(),1);assert.match(h.calls.at(-1).payload.text,/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);assert.doesNotMatch(h.calls.at(-1).payload.text,/<@[UW][A-Z0-9]+>/);assert.equal(h.calls.at(-1).payload.thread_ts,row.parent_ts);
  }finally{h.db.close()}
@@ -553,14 +553,14 @@ test('a viewer claims once and is mentioned in the thread, while completion foll
 test('simultaneous survey volunteers cannot both claim or create duplicate thread notices',async()=>{
  const h=harness();try{
   const row=await surveyFixture(h);
-  const results=await Promise.allSettled([h.claimSurvey(row.id,{userId:'id:a',displayName:'A',slackId:'U0AAAAAAA1'}),h.claimSurvey(row.id,{userId:'id:b',displayName:'B',slackId:'U0BBBBBBB1'})]);
+  const results=await Promise.allSettled([h.claimSurvey(row.id,{userId:'id:a',email:'hannah.shu@flyzipline.com',displayName:'A',slackId:'U0BUG9BS6Q3'}),h.claimSurvey(row.id,{userId:'id:b',email:'gio.baena@flyzipline.com',displayName:'B',slackId:'U0AS8CQSE02'})]);
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).length,1);
  }finally{h.db.close()}
 });
 
 test('unmatched Slack identity leaves a survey unclaimed and old-channel claim links cannot post in a new channel',async()=>{
  const h=harness();try{
-  const row=await surveyFixture(h);h.signInAs('unknown@flyzipline.com');h.fail('users.lookupByEmail');assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,null);
+  const row=await surveyFixture(h);h.signInAs('unknown@flyzipline.com');h.fail('users.lookupByEmail');assert.equal((await h.claim(surveyRequest(row.id))).status,503);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,null);
   h.fail('');h.signInAs('hannah.shu@flyzipline.com');h.db.prepare("UPDATE tower_survey_followups SET channel_id='C0CF79RJJCD'").run();assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.calls.length,1);
  }finally{h.db.close()}
 });
@@ -644,11 +644,11 @@ test('Slack workflow links survive the Site iframe wrapper without mutating pare
  assert.match(js,/const linkedSurveyId = workflowQueryValue\('surveyClaim'\)/);assert.match(js,/const id = workflowQueryValue\('ntripRequest'\)/);
 });
 
-test('live RTK Resurveyor membership grants NTRIP approval to a noneditor and removal immediately revokes it',async()=>{
+test('live RTK Resurveyor membership grants editing and NTRIP access, and removal revokes group-only access',async()=>{
  const h=harness();try{
-  h.signInAs('new.member@flyzipline.com');let info=await(await h.list()).json();assert.equal(info.canConfirm,false);h.members(['U0NEWUSER123']);info=await(await h.list()).json();assert.equal(info.canConfirm,true);
+  h.signInAs('new.member@flyzipline.com');let info=await(await h.list()).json();assert.equal(info.canConfirm,false);h.members(['U0NEWUSER123']);assert.equal(await h.hasDashboardEditAccess('new.member@flyzipline.com'),true);assert.equal(h.canManageDashboardEditors('new.member@flyzipline.com'),false);info=await(await h.list()).json();assert.equal(info.canConfirm,true);
   h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();assert.equal((await h.confirm(confirmationRequest(parentTs))).status,200);assert.equal(h.db.prepare('SELECT confirmed_by FROM tower_ntrip_approvals').get().confirmed_by,'new.member@flyzipline.com');
-  const next=await(await h.post(request())).json();h.members([]);assert.equal((await(await h.list()).json()).canConfirm,false);assert.equal((await h.confirm(confirmationRequest(next.parentTs))).status,403);assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals WHERE parent_ts=?').get(next.parentTs).status,'pending');
+  const next=await(await h.post(request())).json();h.members([]);assert.equal(await h.hasDashboardEditAccess('new.member@flyzipline.com'),false);assert.equal((await(await h.list()).json()).canConfirm,false);assert.equal((await h.confirm(confirmationRequest(next.parentTs))).status,403);assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals WHERE parent_ts=?').get(next.parentTs).status,'pending');
   assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,0);
  }finally{h.db.close()}
 });
@@ -665,4 +665,12 @@ test('membership errors, wrong workspace, invalid membership data and failed ide
    h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();h.fail(failure);const list=await(await h.list()).json();assert.equal(list.canConfirm,false);assert.ok(list.accessError);assert.equal((await h.confirm(confirmationRequest(parentTs))).status,503);assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals').get().status,'pending');assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);
   }finally{h.db.close()}
  }
+});
+
+test('survey claiming is restricted to current Resurveyors even for editors and stale claim links',async()=>{
+ const h=harness();try{
+  const row=await surveyFixture(h);h.members([]);const req=new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id));let info=await(await h.readClaim(req)).json();assert.equal(info.canClaim,false);assert.equal(info.isResurveyor,false);assert.equal((await h.claim(surveyRequest(row.id))).status,403);
+  h.members(['U0BUG9BS6Q3']);info=await(await h.readClaim(req)).json();assert.equal(info.canClaim,true);h.members([]);assert.equal((await h.claim(surveyRequest(row.id))).status,403);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,null);
+  const count=h.calls.length;await assert.rejects(h.claimSurvey(row.id,{userId:'id:editor',email:'hannah.shu@flyzipline.com',displayName:'Editor',slackId:'U0BUG9BS6Q3'}));assert.equal(h.calls.length,count);
+ }finally{h.db.close()}
 });

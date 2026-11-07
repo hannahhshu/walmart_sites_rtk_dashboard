@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 6, 2026**, at Sites version **80**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 6, 2026**, at Sites version **81**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -122,3 +122,9 @@ The 24-hour completion follow-up always tags @rtk-resurveyors, regardless of a s
 Only current @rtk-resurveyors members can confirm NTRIP through the dashboard. Strict identity lookup and workspace verification precede the membership check. Membership is rechecked before release; no positive cache, owner/editor exception, or previous email allowlist is used. Noneditor group members can confirm; removed members cannot. The old native Slack interaction draft remains unpublished. See [authorization details](../site/docs/ntrip-group-access.md).
 
 At the v80 live permission check, /api/ntrip-confirmations returned canConfirm=false and accessError="Slack membership lookup: missing_scope." The code is published, but usergroups:read must be approved/installed on RTK Survery before group-based confirmation can be used. Code release remains blocked; do not restore the old allowlist as a workaround.
+
+## Version 81: Resurveyor editing and both workflow buttons
+
+Current @rtk-resurveyors members receive dashboard field editing and are the only people who can confirm NTRIP or claim a survey. Group-only access disappears on removal. Existing baseline/individual editing grants remain; those grants do not bypass either group-only action. Access managers stay the original editor-management list. The authorization backend rechecks identity and membership at both the route and action.
+
+The user authorized usergroups:read installation. Slack required Zipline administrator approval, and the request was submitted; OAuth & Permissions shows Request to Workspace Install Submitted. Approval and reinstall remain required before the installed token can read membership. No group-based access is claimed live while missing_scope persists.

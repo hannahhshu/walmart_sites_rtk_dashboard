@@ -1,6 +1,6 @@
 # Handoff validation
 
-Validated on November 6, 2026 against published Site version 80, source commit `a270f850ab8468dd0c758749e1afd46b45f3a35e`.
+Validated on November 6, 2026 against published Site version 81, source commit `2fb7d28b0232229baf364acbcda3da61de5fb128`.
 
 - Exported 185 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.
@@ -42,3 +42,5 @@ Version 79: all 54 affected tests, TypeScript, whitespace checks, and the suppor
 Version 80: all 82 source tests passed, including dynamic membership gains/removals, former approver/editor denial, strict active-human identity, wrong workspace, missing scopes, and malformed group responses. TypeScript, JavaScript syntax, whitespace checks, and production build passed. Live membership verification is read-only; no real NTRIP approval or code release was used for testing.
 
 At the v80 live permission check, /api/ntrip-confirmations returned canConfirm=false and accessError="Slack membership lookup: missing_scope." The code is published, but usergroups:read must be approved/installed on RTK Survery before group-based confirmation can be used. Code release remains blocked; do not restore the old allowlist as a workaround.
+
+Version 81: all 84 tests passed, including group-derived editing, editor-management denial, revocation, strict identity, group-only claiming, stale-link rejection, and existing code-release/cleanup controls. TypeScript, JavaScript syntax, whitespace checks, and the supported production build passed. No real approvals/code releases were made. Slack group-read approval was submitted and is pending installation.

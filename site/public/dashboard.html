@@ -35,7 +35,7 @@
               <li><strong>Customize columns.</strong> Open a column’s menu to pin it left or right, hide it, or manage which columns are visible.</li>
               <li><strong>Follow a lowering request.</strong> Eligible towers have an enabled Request Tower Lowering button. Pending requests include a link to their Slack thread. Confirmation and cancellation controls appear when you have permission to use them.</li>
             </ul></section>
-            <section class="dashboard-info-access"><div><h3>Viewer access</h3><p>Browse the directory, search and filter equipment, check RTK status and tower position, customize columns, and request lowering when the button is enabled. Requesters can cancel their own pending requests before code release or recorded lowering.</p></div><div><h3>Editor access</h3><p>Includes viewer features, plus access to view and edit lock codes, RTK local IPs, network switch information, and RTK status. Editors can cancel eligible pending requests. NTRIP confirmation requires separate authorization. Only access managers see Add editor and can grant editing access.</p></div></section>
+            <section class="dashboard-info-access"><div><h3>Viewer access</h3><p>Browse the directory, search and filter equipment, check RTK status and tower position, customize columns, and request lowering when the button is enabled. Requesters can cancel their own pending requests before code release or recorded lowering.</p></div><div><h3>Editor access</h3><p>Includes viewer features, plus access to view and edit lock codes, RTK local IPs, network switch information, and RTK status. Editors can cancel eligible pending requests. Current @rtk-resurveyors members receive editing and NTRIP confirmation access through Slack membership. Only access managers see Add editor and can grant individual editing access.</p></div></section>
             <section><h3>How to lower a tower</h3>
               <p class="dashboard-info-warning"><strong>Warning</strong> Failure to follow this procedure will result in the site being shut down for 48 hours while the RTK towers are resurveyed. Please follow every step and wait for clearance before lowering a tower.</p>
               <ol class="dashboard-info-steps">
@@ -43,7 +43,7 @@
                 <li><strong>Request lowering.</strong> Press Request Tower Lowering. A message posts in the alerts channel and tags <strong>@rtk-resurveyors</strong> to disable NTRIP, along with the requester’s Slack mention.</li>
                 <li><strong>Wait for NTRIP confirmation and the code.</strong> The RTK resurveyors disable NTRIP. An authorized approver then uses Confirm NTRIP disabled on the dashboard. Once the code appears in the request’s Slack thread, use it to unlock the lockout device, lower the tower, and perform your work. Hourly cleanup deletes the code reply on its first successful run after three hours—normally within 3–4 hours; failures can delay deletion.</li>
                 <li><strong>Raise the tower and start the survey.</strong> After observations show the tower has stayed raised for at least 30 minutes following lowering, the same thread tags <strong>@rtk-resurveyors</strong> to start the survey. Checks run hourly, so notifications may arrive later. When starting the survey, have an editor set RTK Status to Surveying in progress and update it when the survey is complete.</li>
-                <li><strong>Volunteer for the survey.</strong> Select I’ll do this survey in the Slack reminder, then confirm on the dashboard. The bot records one volunteer and replies in the same thread. MX shift leads still need to create and assign the Zerp work order and share its link.</li>
+                <li><strong>Volunteer for the survey.</strong> Only current @rtk-resurveyors members can select I’ll do this survey and confirm on the dashboard. The bot records one volunteer and replies in the same thread. MX shift leads still need to create and assign the Zerp work order and share its link.</li>
                 <li><strong>Confirm survey completion.</strong> A follow-up is due 24 hours after the survey reminder and posts on the next successful hourly check. The follow-up always tags @rtk-resurveyors, whether or not someone has volunteered. Confirm completion in the thread and have an editor update RTK status.</li>
               </ol>
             </section>
@@ -60,7 +60,7 @@
           </form>
           <p id="editor-access-status" role="status" aria-live="polite"></p>
           <details class="editor-access-members"><summary>People with editing access <span id="editor-access-count"></span></summary><ul id="editor-access-list"></ul></details>
-          <p class="editor-access-note">New editors must sign in with this email. They cannot add editors or approve NTRIP release.</p>
+          <p class="editor-access-note">Individual editors must sign in with this email and do not receive access-management or NTRIP rights from this grant. Members of @rtk-resurveyors also have editing and NTRIP confirmation access; manage group membership in Slack.</p>
         </dialog>
         <div class="section-heading"><h2>Priorities</h2></div>
         <section class="metric-grid" aria-label="Network summary">

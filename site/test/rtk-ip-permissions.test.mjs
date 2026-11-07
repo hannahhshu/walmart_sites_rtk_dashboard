@@ -57,6 +57,7 @@ function harness() {
   db.exec(fs.readFileSync(new URL('../drizzle/0005_editable_rtk_computer_name.sql', import.meta.url), 'utf8'));
   db.exec(fs.readFileSync(new URL('../drizzle/0010_dashboard_editor_grants.sql', import.meta.url), 'utf8'));
   let user;
+  const groupMembers=new Set();
   const env = { DB: { prepare(sql) {
     const stmt = db.prepare(sql);
     const wrap=(args=[])=>({bind(...values){return wrap(values)},async run(){return stmt.run(...args)},async first(){return stmt.get(...args)||null},async all(){return {results:stmt.all(...args)}}});return wrap();
@@ -66,6 +67,7 @@ function harness() {
     const source = ts.transpileModule(fs.readFileSync(new URL(path, import.meta.url),'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     vm.runInNewContext(source, { exports, Response, URL, Set, require(name) {
       if (name === 'cloudflare:workers') return {env};
+      if (name === './ntrip-access') return {canConfirmNtrip:async email=>groupMembers.has(email?.trim().toLowerCase())};
       if (name === '@/app/chatgpt-auth') return {getChatGPTUser:async()=>user};
       if (name === '@/lib/rtk-computers') return {RTK_COMPUTERS};
       if (name === '@/lib/dashboard-access') return {isDashboardEditor,dashboardAccessManagers};
@@ -75,7 +77,7 @@ function harness() {
     } });
     return exports;
   }
-  return {db, setUser(email) {user=email?{email}:null;}, patch:load('../app/api/live-tower-overrides/[towerId]/route.ts').PATCH,
+  return {db, setGroupMembers(emails){groupMembers.clear();for(const email of emails)groupMembers.add(email)}, setUser(email) {user=email?{email}:null;}, patch:load('../app/api/live-tower-overrides/[towerId]/route.ts').PATCH,
     get:load('../app/api/live-tower-overrides/route.ts').GET,
     add:load('../app/api/dashboard-editors/route.ts').POST,
     editors:load('../app/api/dashboard-editors/route.ts').GET};
@@ -155,4 +157,12 @@ test('requested additional dashboard editors can save fields while computer name
    h.setUser('unlisted@flyzipline.com');
    assert.equal((await h.patch(request({networkSwitch:'22'}),context)).status,403);
  }finally{h.db.close();}
+});
+
+test('current resurveyor group members edit fields without individual grants and removal revokes group-only editing',async()=>{
+ const h=harness();try{
+  h.setUser('surveyor@flyzipline.com');assert.equal((await(await h.get()).json()).canEdit,false);h.setGroupMembers(['surveyor@flyzipline.com']);assert.equal((await(await h.get()).json()).canEdit,true);
+  assert.equal((await h.patch(request({rtkLocalIp:'192.168.1.12',networkSwitch:'7',lockCode:'fixture-code',rtkStatus:'Down'}),context)).status,200);assert.equal((await h.add(editorRequest({email:'new@flyzipline.com'}))).status,403);
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,0);h.setGroupMembers([]);assert.equal((await h.patch(request({rtkStatus:'Active'}),context)).status,403);
+ }finally{h.db.close()}
 });

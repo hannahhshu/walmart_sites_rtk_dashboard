@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { canConfirmNtrip, assertCanConfirmNtrip } from "./ntrip-access";
+import { canConfirmNtrip, assertCanConfirmNtrip, ntripAccessStatus } from "./ntrip-access";
 import { hasDashboardEditAccess } from "./dashboard-editors";
 
 // Normal delivery restored; keep both channels for historical cleanup/cancellation.
@@ -338,9 +338,13 @@ async function updateSurveyClaimMessage(row:SurveyRow) {
     blocks:[{type:"section",text:{type:"mrkdwn",text}}, {type:"context",elements:[{type:"mrkdwn",text:assigned}]}]});
 }
 
-export async function claimSurvey(id:string, actor:{userId:string; displayName:string; slackId:string}) {
+export async function claimSurvey(id:string, actor:{userId:string; email:string; displayName:string; slackId:string}) {
   const db = database();
   const actorId = actor.userId;
+  const access = await ntripAccessStatus(actor.email);
+  if(access.error)throw new Error("Survey access could not be verified: "+access.error);
+  if(!access.allowed)throw new Error("Only current @rtk-resurveyors members can claim a survey.");
+  if(actor.slackId!==access.slackId)throw new Error("Survey identity does not match the verified Slack account.");
   if (!actorId || !/^[UW][A-Z0-9]{8,}$/.test(actor.slackId)) throw new Error("A verified Slack account is required to claim a survey.");
   let row = await db.prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>();
   if (!row || !isSurveyTarget(row)) throw new Error("This survey is unavailable in the current Slack channel.");

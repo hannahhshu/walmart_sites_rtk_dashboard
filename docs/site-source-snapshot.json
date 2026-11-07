@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-06",
-  "publishedVersion": 80,
-  "sourceCommit": "a270f850ab8468dd0c758749e1afd46b45f3a35e",
+  "publishedVersion": 81,
+  "sourceCommit": "2fb7d28b0232229baf364acbcda3da61de5fb128",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -54,7 +54,7 @@
     },
     {
       "path": "app/api/survey-claims/route.ts",
-      "sha256": "3aa4d21446d7f5a9782b499f1c721c9dca6eb7d6d57aae214c9e728347904bd6"
+      "sha256": "a8dbdb8d0c28b036089d05231d3c7b5f5356eee97dd6c85f729e61564bcc4d28"
     },
     {
       "path": "app/api/survey-claims/test/route.ts",
@@ -386,7 +386,7 @@
     },
     {
       "path": "docs/ntrip-group-access.md",
-      "sha256": "fecbda03670415a3bfc26f73492b81956302f323c735d850015109d3e3ef0a5d"
+      "sha256": "d47537e158dc22314874739ea29535fd8238de1fc80799184aee9d9a405a813a"
     },
     {
       "path": "docs/slack-lock-code-cleanup.md",
@@ -398,7 +398,7 @@
     },
     {
       "path": "docs/survey-claims.md",
-      "sha256": "0763b7915c43b6486595e00b05c45f7f60df51293f519f4fab741b6290457c3f"
+      "sha256": "0bfc4f0a93ec5821cd5a41e23b10413a0132f4d4bc125dd7188c42c7a633ebd6"
     },
     {
       "path": "docs/tower-cycle-threads.md",
@@ -566,7 +566,7 @@
     },
     {
       "path": "lib/dashboard-editors.ts",
-      "sha256": "083faa0537c8a55260d34cb1c8cb223161a3e07df617027e317f2097c4ab7396"
+      "sha256": "406745a69f6ec6e548b76482ef1a80dc125122fe89bc185cec2df0b7f364e5a0"
     },
     {
       "path": "lib/lowering-eligibility.ts",
@@ -574,7 +574,7 @@
     },
     {
       "path": "lib/ntrip-access.ts",
-      "sha256": "4068bbb0df15177f48e04f2aaa63fc9a67f6e8a592b8f9018c6b3d805c2a7b63"
+      "sha256": "50fab3c28262bdb3bcf653fad57b022eb1d31b90dae282b2cb2ee75dee28b982"
     },
     {
       "path": "lib/rtk-computers.ts",
@@ -586,7 +586,7 @@
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "59786b0b1c862b12a589e025cc319c351ee95d76d2a0357bf956602bb97e0e9f"
+      "sha256": "3965d62fbcb363eba3c789c574d35ca47f2f0a5da9eaeb45308613374378414a"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -630,11 +630,11 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "b65db05c8af460f3a1a001d4977f29448b8ead7e5f9bac7f985a8273d43a158b"
+      "sha256": "767bfef2b9c3d0efefb14892c06830fee9c516be7458f79f2d9ce1810bc9df83"
     },
     {
       "path": "public/dashboard.html",
-      "sha256": "636532f787d5dc702043be54a11698c823e7574c4d1bc08f6931e553ca8ff9e6"
+      "sha256": "7dee13e9ecdef63ca2e0bea895fa81db299a40beb8f2b60d2ba68929c311c349"
     },
     {
       "path": "public/favicon.svg",
@@ -726,11 +726,11 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "b705f864c7ab1606f94ef6c91116fd0790b02d6c79015d9bab31cfc29748dc8f"
+      "sha256": "99485db9c81c92dcacf1137531e51f0c541b317721856b024088e3fca4659361"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",
-      "sha256": "25fca263e046f950e49a47133eff9bdd4e2b2bc4829986251f186f842a58b34d"
+      "sha256": "a04ffcda168742b826833c7160fc6e78c95a9c5f6f33b1982cef87e3ab41b4c1"
     },
     {
       "path": "test/snowflake-result.test.mjs",

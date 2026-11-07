@@ -2,7 +2,7 @@
 
 New raised-survey reminders include an “I’ll do this survey” Slack URL button. It opens the signed-in dashboard at an exact survey-cycle ID. Opening the link and GET requests are read-only. The visitor explicitly confirms with a same-origin POST before anything is saved or posted.
 
-The server derives the actor’s stable Sites user ID from getChatGPTUser and resolves the authenticated work email to a verified Slack user through the existing directory lookup/fallback. No client-supplied person, Slack ID, tower, or channel is accepted. Any signed-in Site visitor with a verified Slack identity can volunteer; this grants no editing or NTRIP permission.
+The server derives the actor’s stable Sites user ID from getChatGPTUser and resolves the authenticated work email to a verified Slack user through the existing directory lookup/fallback. No client-supplied person, Slack ID, tower, or channel is accepted. Only signed-in current @rtk-resurveyors members with a strictly verified Slack identity can volunteer. Group membership also grants dashboard editing and NTRIP confirmation; the claim itself grants no extra permissions.
 
 Migration 0013 adds nullable claim fields to tower_survey_followups. A conditional UPDATE reserves each cycle for exactly one user. It preserves existing monitor state and follow-up times. Claims belong to a cycle, not permanently to a tower. A later cycle can have another volunteer.
 
@@ -35,3 +35,5 @@ The prior source checkout contains unrelated unpublished native Slack interactio
 The owner-only POST /api/survey-claims/test can create a synthetic survey in #rtk-bot-test (C0CF79RJJCD), using a UUID requestId and action create. The fixed test prefix test-survey distinguishes fixtures from genuine cycles. A caller cannot supply a tower or channel. Placeholder IDs are persisted before posting; uncertain creation must be inspected and is never blindly repeated. Test messages say THIS IS A TEST and do not mention the resurveyor group or request real work.
 
 Test claim links use the normal authenticated claim confirmation. A test row may target only the fixed test channel; real rows continue to require the active production channel. Production monitor queues/counts explicitly exclude test IDs. The owner can use action followup to post one immediate labeled 24-hour-message preview in that same test thread after a claim. This does not change the real timer or create observations, NTRIP approvals, lock-code jobs, or work orders.
+
+The claim GET hides its button for nonmembers or unverifiable membership; POST and the claim function recheck current membership and the exact verified Slack identity. Separate baseline/individual editing rights do not bypass the membership requirement for either NTRIP confirmation or survey claiming.

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { canConfirmNtrip } from "./ntrip-access";
 import { dashboardAccessManagers, isDashboardEditor } from "@/lib/dashboard-access";
 
 export const canManageDashboardEditors = isDashboardEditor;
@@ -8,7 +9,7 @@ export async function hasDashboardEditAccess(email: string | null | undefined): 
   if (!email || !env.DB) return false;
   const row = await env.DB.prepare("SELECT email FROM dashboard_editor_grants WHERE email = ?")
     .bind(email.trim().toLowerCase()).first();
-  return Boolean(row);
+  return Boolean(row) || await canConfirmNtrip(email);
 }
 
 export async function listDashboardEditors() {
