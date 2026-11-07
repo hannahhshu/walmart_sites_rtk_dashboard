@@ -44,3 +44,9 @@ Version 80: all 82 source tests passed, including dynamic membership gains/remov
 At the v80 live permission check, /api/ntrip-confirmations returned canConfirm=false and accessError="Slack membership lookup: missing_scope." The code is published, but usergroups:read must be approved/installed on RTK Survery before group-based confirmation can be used. Code release remains blocked; do not restore the old allowlist as a workaround.
 
 Version 81: all 84 tests passed, including group-derived editing, editor-management denial, revocation, strict identity, group-only claiming, stale-link rejection, and existing code-release/cleanup controls. TypeScript, JavaScript syntax, whitespace checks, and the supported production build passed. No real approvals/code releases were made. Slack group-read approval was submitted and is pending installation.
+
+## Slack group-read activation completed (November 6, 2026)
+
+Zipline approved usergroups:read, and the user authorized the final Allow step accepting the app privacy agreement/terms. RTK Survery was reinstalled with #walmart-rtk-survey-alerts selected. The live read-only NTRIP endpoint returned canConfirm=true and accessError=null. The live saved test-survey endpoint returned isResurveyor=true and accessError=null; its existing claim remained unchanged. These checks confirm that the installed bot, not only the configured scope list, can now verify membership. Earlier missing_scope/pending-install notes are historical and resolved.
+
+The v81 rules are active: current @rtk-resurveyors members receive dashboard editing and are the only people authorized for NTRIP confirmation and survey claiming. Original/individual editor grants and access-manager rights stay separate. Both read-only runtime health checks had no errors; cleanup was healthy and automatic requester matching remained available. No real NTRIP approval, lock-code release, survey claim, or new Slack message was made for activation verification.
