@@ -47,7 +47,7 @@ Requests created before cancellation ownership was added have no trusted request
 | View dashboard and request lowering | Signed-in Site visitor, subject to Site sharing |
 | Edit local IP, switch, status, or lock code | Baseline emails in `lib/dashboard-access.ts` or D1 `dashboard_editor_grants` |
 | Add dashboard editors | Original 17 editors in `lib/dashboard-access.ts`; additions do not inherit this right |
-| Confirm NTRIP disabled | Explicit list in `lib/ntrip-access.ts`: Hannah, Pavani, Justin Barlage, Thomas Pooler, Vicente Ibarra at the snapshot date |
+| Confirm NTRIP disabled | Verified live @rtk-resurveyors membership in `lib/ntrip-access.ts`; no owner/editor/old-list bypass |
 | Cancel pending request | Trusted requester email or any current dashboard editor |
 | Use monitor/cleanup MCP tools | Owner email check in `app/mcp/route.ts`, currently Hannah |
 

@@ -4,7 +4,7 @@
 
 - The current hosted app is in `site/`. Root-level `server.js`, `snowflake.js`, `public/`, and `data/` are the legacy local prototype. Do not change the legacy app unless specifically requested.
 - Read `docs/handoff.md`, `docs/architecture.md`, and the relevant section of `docs/runbook.md` before implementation. Use their file map instead of asking the user to reconstruct prior chats.
-- The checked-in snapshot is Site version 79. Before a live change, use Sites to locate and open the current published source. Reconcile newer production changes; this GitHub snapshot is not automatically synchronized.
+- The checked-in snapshot is Site version 80. Before a live change, use Sites to locate and open the current published source. Reconcile newer production changes; this GitHub snapshot is not automatically synchronized.
 
 ## Preserve behavior and boundaries
 
@@ -15,7 +15,7 @@
 - Keep code release behind confirmation, concurrency checks, cleanup health, and durable message tracking. Codes must stay out of API responses and logs.
 - Preserve monitor state, leases, notification markers, request threads, cancellation tombstones, and the existing Slack destination. Cancelled requests must not capture later tower alerts or cause older threads to be reused.
 - Keep human confirmation independent of link opening: GET requests and Slack URL clicks must never approve or cancel anything.
-- The on-call authorization snapshot is manual. A Slack group mention does not grant authorization. Read `site/lib/ntrip-access.ts` before changing approvers.
+- NTRIP authorization checks live @rtk-resurveyors membership using the verified Slack identity and fixed group/workspace IDs. It has no old-list or editor bypass and fails closed on lookup errors. Read `site/lib/ntrip-access.ts` before changing this boundary.
 - Applied migrations `0000` through `0013`, their snapshots, and journal entries are immutable. Append migrations; do not seed live data in schema migrations.
 
 ## Validation and publication

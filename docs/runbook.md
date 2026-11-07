@@ -18,7 +18,7 @@ The bot does not physically lower a tower, disable NTRIP, or restore it after ca
 
 ## Change NTRIP approvers
 
-The group mention is `rtk-resurveyors`, but authorization is an explicit temporary list in `site/lib/ntrip-access.ts`. Check the intended human membership before changing it. Update the list, permission tests, and handoff documentation; publish through Sites. Adding someone as an editor does not make them an NTRIP approver. Do not authorize by display name, client-supplied Slack handle, or mere visibility of a Slack message.
+Maintain @rtk-resurveyors membership in Slack. The server rechecks the authenticated person’s verified Slack identity, bot workspace, and fixed group membership on confirmation; no source edit is needed for rotation. The installed bot requires usergroups:read and its existing users:read/users:read.email scopes. Lookup errors block release. Editors and former approvers have no bypass. See [NTRIP group access](../site/docs/ntrip-group-access.md).
 
 ## Read health without sending messages
 

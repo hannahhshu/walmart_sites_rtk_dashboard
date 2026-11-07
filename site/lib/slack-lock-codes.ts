@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { canConfirmNtrip } from "./ntrip-access";
+import { canConfirmNtrip, assertCanConfirmNtrip } from "./ntrip-access";
 import { hasDashboardEditAccess } from "./dashboard-editors";
 
 // Normal delivery restored; keep both channels for historical cleanup/cancellation.
@@ -101,10 +101,10 @@ export async function sendLoweringThread(towerId: string, siteName: string, requ
   return { sent: true, codeSent: false, awaitingConfirmation: true, parentTs };
 }
 
-export async function pendingNtripApprovals(actorEmail: string) {
+export async function pendingNtripApprovals(actorEmail: string, verifiedCanConfirm?: boolean) {
   const email = actorEmail.trim().toLowerCase();
   const editor = await hasDashboardEditAccess(email);
-  const viewAll = editor || canConfirmNtrip(email);
+  const viewAll = editor || (verifiedCanConfirm ?? await canConfirmNtrip(email));
   const { results } = await database().prepare("SELECT a.id, a.parent_ts AS parentTs, a.tower_id AS towerId, a.site_name AS siteName, a.requester, a.requester_email AS requesterEmail, a.created_at AS createdAt, a.status, a.cancelled_at AS cancelledAt, t.lowered_at AS loweredAt FROM tower_ntrip_approvals a LEFT JOIN tower_lowering_threads t ON t.parent_ts = a.parent_ts WHERE a.status NOT IN ('sent','cancelled') AND (? = 1 OR a.requester_email = ?) ORDER BY a.created_at DESC LIMIT 200")
     .bind(viewAll ? 1 : 0, email)
     .all<{id:string; parentTs:string; towerId:string; siteName:string; requester:string; requesterEmail:string|null; createdAt:number; status:string; cancelledAt:number|null; loweredAt:number|null}>();
@@ -145,7 +145,7 @@ export async function cancelLoweringRequest(parentTs: string, actorEmail: string
 }
 
 export async function confirmNtripDisabled(parentTs: string, actorEmail: string) {
-  if (!canConfirmNtrip(actorEmail)) throw new Error("You are not authorized to confirm NTRIP is disabled.");
+  await assertCanConfirmNtrip(actorEmail);
   const db = database();
   const approval = await db.prepare("SELECT tower_id, site_name, status, created_at FROM tower_ntrip_approvals WHERE parent_ts = ?")
     .bind(parentTs).first<{tower_id: string; site_name: string; status: string; created_at: number}>();

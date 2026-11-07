@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 6, 2026**, at Sites version **79**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 6, 2026**, at Sites version **80**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -38,7 +38,7 @@ There is also a disabled one-shot cloud verification task. It is not the recurri
 
 ## Known limitations and unfinished work
 
-- NTRIP authorization is a saved human allowlist, not live Slack-group membership. It currently includes Hannah, Pavani, Justin Barlage, Thomas Pooler, and Vicente Ibarra. Rotations need an authorized source update.
+- NTRIP authorization uses verified current @rtk-resurveyors membership. The installed bot must have usergroups:read and existing directory scopes. Slack lookup failures block code release; there is no old-list fallback.
 - Slack buttons open the dashboard. The bot does not listen to Slack confirmations, replies, or reactions. An immediate native Slack interaction flow would need a supported authenticated backend and Slack event/interaction configuration.
 - Hourly cloud jobs and archive latency delay detection. Code expiry is normally 3–4 hours, not an exact three-hour deletion guarantee.
 - Automatic requester directory matching was verified healthy after Slack admin approval and reinstall on November 4. The verified fallback map remains available for lookup failures.
@@ -116,3 +116,9 @@ A live test exposed that the outer Site page retained Slack query parameters whi
 ## Version 79: group-only completion follow-up
 
 The 24-hour completion follow-up always tags @rtk-resurveyors, regardless of a saved survey volunteer. The claim owner, same-thread routing, queue/timers, and permissions stay unchanged. The test preview spells the group handle without an actual group ping.
+
+## Version 80: live group authorization
+
+Only current @rtk-resurveyors members can confirm NTRIP through the dashboard. Strict identity lookup and workspace verification precede the membership check. Membership is rechecked before release; no positive cache, owner/editor exception, or previous email allowlist is used. Noneditor group members can confirm; removed members cannot. The old native Slack interaction draft remains unpublished. See [authorization details](../site/docs/ntrip-group-access.md).
+
+At the v80 live permission check, /api/ntrip-confirmations returned canConfirm=false and accessError="Slack membership lookup: missing_scope." The code is published, but usergroups:read must be approved/installed on RTK Survery before group-based confirmation can be used. Code release remains blocked; do not restore the old allowlist as a workaround.

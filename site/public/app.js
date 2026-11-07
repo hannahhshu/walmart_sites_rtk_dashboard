@@ -56,6 +56,7 @@ let canEditDashboard = false;
 let canManageEditorAccess = false;
 let canConfirmNtrip = false;
 let ntripRequests = [];
+let ntripAccessError = null;
 const pendingNtripConfirmations = new Set();
 const pendingLoweringCancellations = new Set();
 let emptyStateMessage = null;
@@ -1007,6 +1008,7 @@ async function refreshNtripRequests() {
   try {
     const result = await request('/api/ntrip-confirmations');
     canConfirmNtrip = result.canConfirm === true;
+    ntripAccessError = result.accessError || null;
     ntripRequests = result.requests || [];
   } catch {
     canConfirmNtrip = false;
@@ -1029,6 +1031,7 @@ function renderLinkedNtripRequest() {
   panel.innerHTML = item
     ? `<h2>Tower lowering request · ${escapeHtml(item.towerId)}</h2><p>${escapeHtml(item.siteName)}<br>Requested by ${escapeHtml(item.requester)}</p><div class="lowering-request-actions">${ntripRequestActions(item)}</div>${canConfirmNtrip && item.status === 'pending' ? '<p>Confirm only after NTRIP is disabled. The lock code will be sent into the original Slack thread.</p>' : ''}`
     : '<h2>Tower lowering request</h2><p>This request is completed, cancelled, expired, or unavailable to your account.</p>';
+  if(ntripAccessError)panel.innerHTML+='<p role="status">NTRIP authorization could not be verified: '+escapeHtml(ntripAccessError)+'. Code release is unavailable until Slack membership access is restored.</p>';
 }
 
 document.addEventListener('click', event => {

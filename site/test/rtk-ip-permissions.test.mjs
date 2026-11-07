@@ -7,7 +7,7 @@ import net from 'node:net';
 import ts from 'typescript';
 import { DatabaseSync } from 'node:sqlite';
 import { isDashboardEditor, dashboardAccessManagers } from '../lib/dashboard-access.ts';
-import { canConfirmNtrip } from '../lib/ntrip-access.ts';
+
 
 const editorRequest=(body,origin='https://site.test')=>new Request('https://site.test/api/dashboard-editors',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});
 
@@ -37,7 +37,7 @@ test('all original editors can manage access; additions are normalized, audited 
  }finally{h.db.close()}
 });
 
-test('saved editor grants enable field editing but never grant access management or NTRIP approval',async()=>{
+test('saved editor grants enable field editing but never grant access management',async()=>{
  const h=harness();try{
   h.setUser('hannah.shu@flyzipline.com');await h.add(editorRequest({email:'new.editor@flyzipline.com'}));
   h.setUser(' NEW.EDITOR@FLYZIPLINE.COM ');assert.equal((await(await h.get()).json()).canEdit,true);
@@ -45,7 +45,7 @@ test('saved editor grants enable field editing but never grant access management
   assert.equal(h.db.prepare('SELECT rtk_local_ip FROM tower_overrides').get().rtk_local_ip,'192.168.1.10');
   assert.equal((await h.editors()).status,403);
   assert.equal((await h.add(editorRequest({email:'another.editor@flyzipline.com'}))).status,403);
-  assert.equal(canConfirmNtrip('new.editor@flyzipline.com'),false);
+
   assert.equal((await h.patch(request({rtkComputerName:'forbidden'}),context)).status,400);
  }finally{h.db.close()}
 });

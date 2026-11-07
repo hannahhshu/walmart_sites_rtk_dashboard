@@ -111,7 +111,7 @@ test('request alone never releases a code; Slack button opens its specific pendi
  }finally{h.db.close()}
 });
 
-test('only verified human approvers can confirm; GET, forged inputs and cross-origin requests never release',async()=>{
+test('only verified group members can confirm; GET, forged inputs and cross-origin requests never release',async()=>{
  const h=harness();try{
   h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();
   for(const email of ['eddy.ceniceros@flyzipline.com','nestor.arteaga@flyzipline.com','fake@flyzipline.com']){
@@ -127,7 +127,7 @@ test('only verified human approvers can confirm; GET, forged inputs and cross-or
  }finally{h.db.close()}
 });
 
-test('each temporary approver releases once into the original thread with audit and three-hour expiry',async()=>{
+test('each current group member releases once into the original thread with audit and three-hour expiry',async()=>{
  const h=harness();try{
   h.code();h.healthy();
   for(const email of ['hannah.shu@flyzipline.com','justin.barlage@flyzipline.com','tom.pooler@flyzipline.com','vicente.ibarra@flyzipline.com','pavani.tenneti@flyzipline.com']){
@@ -193,7 +193,8 @@ function harness(channel = 'C0C4DH5MTHB') {
   const db = new DatabaseSync(':memory:');
   for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql','0012_slack_followup_channel.sql','0013_brainy_silvermane.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
   let user={userId:'id:hannah.shu@flyzipline.com',displayName:'Dashboard Viewer',email:'hannah.shu@flyzipline.com'}, now=Date.now(), serial=0, failure='';
-  const calls=[],lookups=[],directoryCalls=[];
+  const calls=[],lookups=[],directoryCalls=[],accessCalls=[];
+  let groupMembers=["U0BUG9BS6Q3","U0A2A8F74MB","U0BLVJCGWFK","U0BLPEF0ETU","U0VICENTE1"];
   let directoryRows=[['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-265','US/DFW/Anna/Walmart-6963']];
   const env={DB:{prepare(sql){const statement=db.prepare(sql);const wrap=(args=[])=>({bind(...values){return wrap(values)},async first(){return statement.get(...args)||null},async all(){return {results:statement.all(...args)}},async run(){return {meta:{changes:Number(statement.run(...args).changes)}}}});return wrap();}},SECRET_SLACK_BOT_TOKEN:{get:async()=> 'xoxb-fixture-only'},SECRET_SLACK_WEBHOOK_URL:{get:async()=> 'https://hooks.slack.com/services/fixture-only'}};
   class Clock extends Date { static now(){return now;} }
@@ -201,10 +202,17 @@ function harness(channel = 'C0C4DH5MTHB') {
   function load(path){const exports={};let input=fs.readFileSync(new URL(path,import.meta.url),'utf8');if(path==='../lib/slack-lock-codes.ts')input=input.replace(/const CHANNEL: string = "[^"]+";/,`const CHANNEL: string = "${channel}";`);const source=ts.transpileModule(input,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     vm.runInNewContext(source,{exports,Error,Response,URL,URLSearchParams,AbortSignal,crypto,Date:Clock,fetch:async(url,options)=>{
       assert.equal(options.redirect,'manual');const parsed=new URL(url),method=parsed.pathname.split('/').at(-1);
+      if(options.method==='GET' && ['auth.test','usergroups.users.list'].includes(method)) {
+        accessCalls.push({method,url});
+        if(method==='auth.test')return Response.json({ok:true,team_id:failure==='wrong-token-team'?'T-OTHER':'T1NMQSRKN',bot_id:'B-FIXTURE'});
+        assert.equal(parsed.searchParams.get('usergroup'),'S0CF5RJNGP5');assert.equal(parsed.searchParams.get('team_id'),'T1NMQSRKN');
+        if(failure===method)return Response.json({ok:false,error:'missing_scope'});
+        return Response.json({ok:true,users:failure==='bad-group'?[123]:groupMembers});
+      }
       if(method==='users.lookupByEmail') {
         assert.equal(options.method,'GET');const email=parsed.searchParams.get('email');lookups.push(email);
         if(failure===method)return Response.json({ok:false,error:'missing_scope'});
-        return Response.json({ok:true,user:{id:modules.requesters.requesterSlackId(email)||'U0NEWUSER123',team_id:failure==='wrong-team'?'T-OTHER':'T1NMQSRKN',deleted:failure==='deleted',is_bot:failure==='bot',profile:{email:failure==='wrong-email'?'wrong@flyzipline.com':email}}});
+        return Response.json({ok:true,user:{id:modules.requesters.requesterSlackId(email)||(email==='vicente.ibarra@flyzipline.com'?'U0VICENTE1':'U0NEWUSER123'),team_id:failure==='wrong-team'?'T-OTHER':'T1NMQSRKN',deleted:failure==='deleted',is_bot:failure==='bot',profile:{email:failure==='wrong-email'?'wrong@flyzipline.com':email}}});
       }
       const payload=JSON.parse(options.body);calls.push({method,payload});
       if(url.startsWith('https://hooks.slack.com/'))return new Response('ok');
@@ -213,9 +221,9 @@ function harness(channel = 'C0C4DH5MTHB') {
       if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
       return Response.json({ok:true,channel:payload.channel,ts:'1700000000.'+String(++serial).padStart(6,'0')});
     },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
-  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');const surveyTest=load('../app/api/survey-claims/test/route.ts');
+  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.access=load('../lib/ntrip-access.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');const surveyTest=load('../app/api/survey-claims/test/route.ts');
   modules.observations=load('../lib/tower-observations.ts');const monitor=load('../lib/tower-monitor.ts');
-  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,readSurveyTest:surveyTest.GET,createSurveyTest:surveyTest.POST,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
+  return {db,calls,lookups,directoryCalls,accessCalls,members(ids){groupMembers=ids},...modules.access,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,readSurveyTest:surveyTest.GET,createSurveyTest:surveyTest.POST,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
  const response=await route.POST(req);if(response.status!==200)return response;
  const result=await response.json();if(!result.awaitingConfirmation)return Response.json(result);
  const released=await modules.slack.confirmNtripDisabled(result.parentTs,'hannah.shu@flyzipline.com');
@@ -366,9 +374,9 @@ test('unmapped viewers still request lowering with a visible no-ping warning',as
 test('new requesters resolve through Slack without a saved mapping, including mixed-case Nestor email',async()=>{
  const h=harness();try{
   h.signInAs('new.viewer@flyzipline.com');await h.postThenConfirm(request());assert.match(h.calls[0].payload.text,/Requested by: <@U0NEWUSER123>/);
-  assert.deepEqual(h.lookups,['new.viewer@flyzipline.com']);assert.equal(h.calls[0].payload.blocks[0].text.type,'mrkdwn');
+  assert.deepEqual(h.lookups,['new.viewer@flyzipline.com','hannah.shu@flyzipline.com']);assert.equal(h.calls[0].payload.blocks[0].text.type,'mrkdwn');
   h.signInAs('Nestor.Arteaga@flyzipline.com');await h.postThenConfirm(request());assert.match(h.calls[2].payload.text,/Requested by: <@U0AQBGN6ENR>/);
-  assert.equal(h.lookups.at(-1),'nestor.arteaga@flyzipline.com');
+  assert.deepEqual(h.lookups.slice(-2),['nestor.arteaga@flyzipline.com','hannah.shu@flyzipline.com']);
  }finally{h.db.close()}
 });
 
@@ -634,4 +642,27 @@ test('Slack workflow links survive the Site iframe wrapper without mutating pare
  assert.deepEqual(Array.from(run('?surveyClaim=local','?surveyClaim=parent')),['local',null]);
  const blocked={};Object.defineProperty(blocked,'location',{get(){throw new Error('cross origin')}});assert.equal(vm.runInNewContext(helper+';workflowQueryValue("surveyClaim")',{URLSearchParams,location:{search:''},window:{parent:blocked}}),null);
  assert.match(js,/const linkedSurveyId = workflowQueryValue\('surveyClaim'\)/);assert.match(js,/const id = workflowQueryValue\('ntripRequest'\)/);
+});
+
+test('live RTK Resurveyor membership grants NTRIP approval to a noneditor and removal immediately revokes it',async()=>{
+ const h=harness();try{
+  h.signInAs('new.member@flyzipline.com');let info=await(await h.list()).json();assert.equal(info.canConfirm,false);h.members(['U0NEWUSER123']);info=await(await h.list()).json();assert.equal(info.canConfirm,true);
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();assert.equal((await h.confirm(confirmationRequest(parentTs))).status,200);assert.equal(h.db.prepare('SELECT confirmed_by FROM tower_ntrip_approvals').get().confirmed_by,'new.member@flyzipline.com');
+  const next=await(await h.post(request())).json();h.members([]);assert.equal((await(await h.list()).json()).canConfirm,false);assert.equal((await h.confirm(confirmationRequest(next.parentTs))).status,403);assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals WHERE parent_ts=?').get(next.parentTs).status,'pending');
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,0);
+ }finally{h.db.close()}
+});
+test('old named approvers and dashboard editors have no NTRIP bypass after leaving the group',async()=>{
+ const h=harness();try{
+  h.members([]);h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();
+  for(const email of ['hannah.shu@flyzipline.com','pavani.tenneti@flyzipline.com','justin.barlage@flyzipline.com','tom.pooler@flyzipline.com','vicente.ibarra@flyzipline.com','eddy.ceniceros@flyzipline.com']){h.signInAs(email);assert.equal((await(await h.list()).json()).canConfirm,false);assert.equal((await h.confirm(confirmationRequest(parentTs))).status,403);}
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);
+ }finally{h.db.close()}
+});
+test('membership errors, wrong workspace, invalid membership data and failed identity lookup block release without stale fallback',async()=>{
+ for(const failure of ['usergroups.users.list','wrong-token-team','bad-group','users.lookupByEmail','wrong-email','wrong-team','deleted','bot']){
+  const h=harness();try{
+   h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();h.fail(failure);const list=await(await h.list()).json();assert.equal(list.canConfirm,false);assert.ok(list.accessError);assert.equal((await h.confirm(confirmationRequest(parentTs))).status,503);assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals').get().status,'pending');assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);
+  }finally{h.db.close()}
+ }
 });
