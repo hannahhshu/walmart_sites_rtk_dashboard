@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 5, 2026**, at Sites version **72**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 6, 2026**, at Sites version **75**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -42,7 +42,7 @@ There is also a disabled one-shot cloud verification task. It is not the recurri
 - Slack buttons open the dashboard. The bot does not listen to Slack confirmations, replies, or reactions. An immediate native Slack interaction flow would need a supported authenticated backend and Slack event/interaction configuration.
 - Hourly cloud jobs and archive latency delay detection. Code expiry is normally 3–4 hours, not an exact three-hour deletion guarantee.
 - Automatic requester directory matching was verified healthy after Slack admin approval and reinstall on November 4. The verified fallback map remains available for lookup failures.
-- Survey claiming, assignment buttons, completion parsing, and automatic closure are not implemented. The current follow-up asks @rtk-resurveyors for a human response and does not inspect it.
+- Survey volunteering is implemented through a Slack URL button and explicit dashboard confirmation. MX shift leads still create and assign Zerp work orders manually. Completion parsing and automatic closure remain unimplemented.
 - There is no incident.io integration; that approach was abandoned.
 - Owner-only MCP authorization and schedules currently depend on Hannah. Transfer is not completed by copying source to another account.
 - Existing root-checkout uncommitted changes were deliberately excluded. The older prototype's committed files are retained at the root; its README is archived in [legacy-local-app.md](legacy-local-app.md).
@@ -94,3 +94,9 @@ The public guide button is labeled How to use, with a matching popup heading. A 
 ## Version 72: expanded guide and request recipient
 
 The How to use guide now explains summary cards, equipment, search/filtering, missing observations, column controls, request actions, and viewer/editor access. Only the Slack resource link remains. The procedure warning is highlighted in red, Cannot request lowering is bold, and questions point to the alerts channel. New lowering requests mention @rtk-resurveyors to disable NTRIP, superseding the v69 GSSO notification recipient. Survey messages use the same group. Existing confirmation permissions, pending requests, and saved monitor state remain unchanged.
+
+## Version 75: survey volunteering
+
+New raised-survey reminders include I’ll do this survey. The Slack URL opens an authenticated dashboard confirmation; GET and link opening never claim. One stable Sites user ID reserves each cycle with a verified Slack mention. The bot replies in the same thread asking MX shift leads to create/assign the work order, labels the reminder with its volunteer, removes the claim action, and addresses the existing 24-hour follow-up to that person. Unclaimed cycles still tag @rtk-resurveyors. Claims grant no editor/NTRIP permission and create no Zerp records. See [survey claims](../site/docs/survey-claims.md).
+
+Reconciled from published v74 in a clean checkout. Delivery remains C0C4DH5MTHB. Migration 0012 retains historical follow-up channels; 0013 only adds nullable claim fields. Unpublished native Slack interaction work in the previous checkout was left untouched.

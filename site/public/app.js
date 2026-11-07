@@ -1285,3 +1285,38 @@ $('#dashboard-info-dialog').addEventListener('click', event => {
   const rect = dialog.getBoundingClientRect();
   if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
 });
+
+// Slack links only open this panel. Ownership changes require explicit POST confirmation.
+let surveyClaimBusy = false;
+let linkedSurvey = null;
+const linkedSurveyId = new URLSearchParams(location.search).get('surveyClaim');
+async function refreshLinkedSurvey() {
+  if (!linkedSurveyId || surveyClaimBusy) return;
+  let panel = document.getElementById('survey-linked-claim');
+  if (!panel) {
+    panel = document.createElement('section'); panel.id = 'survey-linked-claim'; panel.className = 'ntrip-linked-request survey-linked-claim';
+    panel.setAttribute('aria-live','polite'); document.querySelector('.topbar').after(panel);
+  }
+  try {
+    linkedSurvey = await request('/api/survey-claims?id=' + encodeURIComponent(linkedSurveyId));
+    const item = linkedSurvey;
+    const owner = item.claimedName || item.claimedSlackId || 'another volunteer';
+    const claimButton = item.canClaim || (item.isMine && item.noticeState === 'retryable');
+    panel.innerHTML = `<h2>RTK survey · ${escapeHtml(item.towerId)}</h2><p>${escapeHtml(item.siteName)}</p><p>${item.canClaim ? 'Can you take this survey? Confirm below to volunteer.' : 'Survey volunteer: ' + escapeHtml(owner) + (item.isMine ? ' (you)' : '')}</p><p>The MX shift lead still needs to create and assign the Zerp work order and share its link in the Slack thread.</p>${item.isMine && ['sending','uncertain','retryable'].includes(item.noticeState) ? '<p>Your claim is reserved. Slack notification is ' + escapeHtml(item.noticeState) + '. Check the thread before proceeding.</p>' : ''}<div class="lowering-request-actions">${claimButton ? '<button type="button" class="lowering-request-button" id="survey-claim-confirm">' + (item.canClaim ? 'I’ll do this survey' : 'Retry Slack notification') + '</button>' : ''}<a class="slack-request-link" href="${escapeHtml(item.slackUrl)}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View survey thread</span></a></div>`;
+  } catch(error) { linkedSurvey=null; panel.innerHTML='<h2>RTK survey</h2><p>'+escapeHtml(error.message)+'</p>'; }
+}
+document.addEventListener('click', async event => {
+  if (!event.target.closest('#survey-claim-confirm') || !linkedSurvey || surveyClaimBusy) return;
+  const item = linkedSurvey;
+  const dialog=document.createElement('dialog');dialog.className='ntrip-confirm-dialog';dialog.setAttribute('aria-label','Take this RTK survey');
+  dialog.innerHTML=`<form method="dialog"><h2>Take this RTK survey?</h2><p>${escapeHtml(item.towerId)}<br>${escapeHtml(item.siteName)}</p><p>This records you as the volunteer and mentions you in the Slack thread. An MX shift lead must still create and assign your work order.</p><div class="ntrip-dialog-actions"><button value="cancel" autofocus>Go back</button><button value="confirm">Confirm — I’ll do the survey</button></div></form>`;
+  document.body.append(dialog);dialog.showModal();
+  const yes=await new Promise(resolve=>dialog.addEventListener('close',()=>{const confirmed=dialog.returnValue==='confirm';dialog.remove();resolve(confirmed)},{once:true}));
+  if(!yes)return;
+  surveyClaimBusy=true;const button=document.getElementById('survey-claim-confirm');if(button){button.disabled=true;button.textContent='Saving…';}
+  try {const result=await request('/api/survey-claims',{method:'POST',body:JSON.stringify({id:item.id,confirm:true})});showToast(result.warning || 'You volunteered for this survey. MX shift leads can assign the work order.',Boolean(result.warning));}
+  catch(error){showToast(error.message,true);}
+  finally{surveyClaimBusy=false;await refreshLinkedSurvey();}
+});
+void refreshLinkedSurvey();
+setInterval(()=>{if(!document.hidden)void refreshLinkedSurvey();},30000);

@@ -1,0 +1,31 @@
+# Survey volunteering
+
+New raised-survey reminders include an “I’ll do this survey” Slack URL button. It opens the signed-in dashboard at an exact survey-cycle ID. Opening the link and GET requests are read-only. The visitor explicitly confirms with a same-origin POST before anything is saved or posted.
+
+The server derives the actor’s stable Sites user ID from getChatGPTUser and resolves the authenticated work email to a verified Slack user through the existing directory lookup/fallback. No client-supplied person, Slack ID, tower, or channel is accepted. Any signed-in Site visitor with a verified Slack identity can volunteer; this grants no editing or NTRIP permission.
+
+Migration 0013 adds nullable claim fields to tower_survey_followups. A conditional UPDATE reserves each cycle for exactly one user. It preserves existing monitor state and follow-up times. Claims belong to a cycle, not permanently to a tower. A later cycle can have another volunteer.
+
+After reservation the bot replies in the same stored thread with the volunteer’s @mention and asks MX shift leads to create and assign the Zerp work order and share its link. The bot updates its survey reminder to show the volunteer and removes its claim action. The 24-hour follow-up mentions the saved volunteer; an unclaimed cycle still mentions @rtk-resurveyors. Timing remains the existing hourly schedule.
+
+This records a volunteer, not a Zerp assignment. It does not create work orders, change RTK status, certify a survey, or close work automatically. There is no self-service release/reassignment or survey-complete button in this version. Plain Slack replies are not parsed.
+
+## Delivery and retries
+
+The durable reservation is saved before contacting Slack. Repeated confirmations cannot claim twice. A definitive Slack access rejection allows only that same user to retry the notification. An uncertain post remains reserved and is not automatically reposted: inspect the thread before any authorized recovery. A failed chat.update leaves the claim and successful thread notice intact; retrying the same user’s confirmation retries only the idempotent reminder update. Other claimants are always blocked.
+
+Only the active Slack channel’s surveys can be claimed. This prevents old channel links from posting a new-channel reply to an unrelated timestamp. Normal delivery remains #walmart-rtk-survey-alerts (C0C4DH5MTHB). Historical channels remain available to the existing cleanup and cancellation behavior.
+
+## Existing reminders
+
+Buttons appear on newly posted survey reminders. Old Slack reminders are not rewritten or reposted at deployment. Their saved cycles can still be opened using the exact surveyClaim query value if required, and their existing queues stay intact. Do not create a fake lowered/raised observation to obtain a new button.
+
+## Files and verification
+
+- lib/slack-lock-codes.ts: Slack button, claim reservation, notification/update, and follow-up recipient.
+- app/api/survey-claims/route.ts: authenticated read/confirm routes.
+- public/app.js: linked cycle panel and explicit confirmation dialog.
+- db/schema.ts and drizzle/0013_brainy_silvermane.sql: additive persisted claim fields.
+- test/lowering-request.test.mjs: concurrency, identity, read-only GET, notification failure, thread and cycle behavior.
+
+The prior source checkout contains unrelated unpublished native Slack interaction work. This feature was implemented from published v74 in a separate checkout and does not enable that work. Claim buttons intentionally open the dashboard.

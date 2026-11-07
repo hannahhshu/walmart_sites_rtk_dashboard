@@ -82,3 +82,9 @@ GitHub pushes do not publish this Site. A maintainer needs the Sites plugin and 
 7. Update GitHub with the final reviewed source and documentation, including its new provenance. Runtime D1 state and secrets remain separate.
 
 Use the Sites skill's supported recovery flow on a failed publish. An earlier migration may already have applied even if deployment failed. Do not blindly redeploy an old schema or reset state. A rollback must use a compatible saved version and preserve runtime data.
+
+## Take a survey
+
+Select I’ll do this survey on a new Slack survey reminder, verify the cycle on the signed-in dashboard, and explicitly confirm. A verified Slack identity is required. Only one volunteer can reserve a cycle. MX shift leads still create/assign the Zerp work order and share its link in the thread. Opening the link alone does nothing.
+
+Uncertain claim delivery stays reserved and must not be automatically reposted. Definitive bot-access failures allow only the same volunteer to retry. Repeating a successful claim can retry its idempotent reminder update without reposting the notice. No release/reassignment UI is implemented. See [claim recovery boundaries](../site/docs/survey-claims.md).

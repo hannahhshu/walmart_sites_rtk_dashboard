@@ -154,16 +154,51 @@ test('expired approvals and uncertain Slack deliveries cannot be replayed',async
  }finally{h.db.close()}
 });
 
-function harness() {
+test('test-channel routing posts requests and code only in the test channel and disables the original webhook fallback',async()=>{
+ const h=harness('C0CF79RJJCD');try{
+  h.code();h.healthy();const result=await(await h.postThenConfirm(request())).json();assert.equal(result.codeSent,true);
+  assert.equal(h.calls.length,2);assert.ok(h.calls.every(c=>c.payload.channel==='C0CF79RJJCD'));
+  h.fail('invalid_auth');const before=h.calls.length;assert.equal((await h.post(request())).status,502);
+  assert.equal(h.calls.length,before+1);assert.equal(h.calls.at(-1).method,'chat.postMessage');
+ }finally{h.db.close()}
+});
+
+test('switching channel blocks old approvals but preserves cancellation and expired-code cleanup in their stored channel',async()=>{
+ const h=harness('C0CF79RJJCD');try{
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();
+  h.db.prepare("UPDATE tower_lowering_threads SET channel_id='C0C4DH5MTHB'").run();
+  assert.equal((await h.confirm(confirmationRequest(parentTs))).status,409);assert.equal(h.calls.length,1);
+  assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals').get().status,'pending');
+  assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);assert.equal(h.calls.at(-1).payload.channel,'C0C4DH5MTHB');
+  await h.postThenConfirm(request());h.db.prepare("UPDATE slack_lock_code_messages SET channel_id='C0C4DH5MTHB'").run();
+  h.advance(3*60*60_000+1);const cleanup=await h.cleanupExpiredLockCodes();assert.equal(cleanup.deleted,1);
+  assert.equal(h.calls.at(-1).method,'chat.delete');assert.equal(h.calls.at(-1).payload.channel,'C0C4DH5MTHB');
+ }finally{h.db.close()}
+});
+
+test('old lowering threads and due followups move new posts to the active channel without cross-channel thread IDs',async()=>{
+ const h=harness('C0CF79RJJCD');try{
+  const {parentTs}=await(await h.post(request())).json();h.db.prepare("UPDATE tower_lowering_threads SET channel_id='C0C4DH5MTHB'").run();
+  await h.sendTowerLoweredNotice(body.towerId,h.now()+1,'Lowered fixture');
+  assert.equal(h.calls.at(-1).payload.channel,'C0CF79RJJCD');assert.equal(h.calls.at(-1).payload.thread_ts,undefined);
+  await h.sendRaisedSurveyReminder(body.towerId,body.siteName,h.now()+2,null,'Survey fixture');
+  assert.equal(h.db.prepare('SELECT channel_id FROM tower_survey_followups').get().channel_id,'C0CF79RJJCD');
+  h.db.prepare("UPDATE tower_survey_followups SET channel_id='C0C4DH5MTHB',parent_ts=?").run(parentTs);
+  h.advance(24*60*60_000+1);assert.equal(await h.sendDueSurveyFollowups(),1);
+  assert.equal(h.calls.at(-1).payload.channel,'C0CF79RJJCD');assert.equal(h.calls.at(-1).payload.thread_ts,undefined);
+ }finally{h.db.close()}
+});
+
+function harness(channel = 'C0C4DH5MTHB') {
   const db = new DatabaseSync(':memory:');
-  for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
-  let user={displayName:'Dashboard Viewer',email:'hannah.shu@flyzipline.com'}, now=Date.now(), serial=0, failure='';
+  for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql','0012_slack_followup_channel.sql','0013_brainy_silvermane.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
+  let user={userId:'id:hannah.shu@flyzipline.com',displayName:'Dashboard Viewer',email:'hannah.shu@flyzipline.com'}, now=Date.now(), serial=0, failure='';
   const calls=[],lookups=[],directoryCalls=[];
   let directoryRows=[['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-265','US/DFW/Anna/Walmart-6963']];
   const env={DB:{prepare(sql){const statement=db.prepare(sql);const wrap=(args=[])=>({bind(...values){return wrap(values)},async first(){return statement.get(...args)||null},async all(){return {results:statement.all(...args)}},async run(){return {meta:{changes:Number(statement.run(...args).changes)}}}});return wrap();}},SECRET_SLACK_BOT_TOKEN:{get:async()=> 'xoxb-fixture-only'},SECRET_SLACK_WEBHOOK_URL:{get:async()=> 'https://hooks.slack.com/services/fixture-only'}};
   class Clock extends Date { static now(){return now;} }
   const modules={};
-  function load(path){const exports={};const source=ts.transpileModule(fs.readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  function load(path){const exports={};let input=fs.readFileSync(new URL(path,import.meta.url),'utf8');if(path==='../lib/slack-lock-codes.ts')input=input.replace(/const CHANNEL: string = "[^"]+";/,`const CHANNEL: string = "${channel}";`);const source=ts.transpileModule(input,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     vm.runInNewContext(source,{exports,Error,Response,URL,AbortSignal,crypto,Date:Clock,fetch:async(url,options)=>{
       assert.equal(options.redirect,'manual');const parsed=new URL(url),method=parsed.pathname.split('/').at(-1);
       if(method==='users.lookupByEmail') {
@@ -176,16 +211,16 @@ function harness() {
       if(failure==='invalid_auth' && method==='chat.postMessage')return Response.json({ok:false,error:'invalid_auth'});
       if(failure==='missing-parent' && method==='chat.delete')return Response.json({ok:false,error:'message_not_found'});if(method===failure)return Response.json({ok:false,error:'ratelimited'});
       if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
-      return Response.json({ok:true,channel:'C0C4DH5MTHB',ts:'1700000000.'+String(++serial).padStart(6,'0')});
+      return Response.json({ok:true,channel:payload.channel,ts:'1700000000.'+String(++serial).padStart(6,'0')});
     },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
-  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');
+  modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.access=load('../lib/ntrip-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');
   modules.observations=load('../lib/tower-observations.ts');const monitor=load('../lib/tower-monitor.ts');
-  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
+  return {db,calls,lookups,directoryCalls,directory(rows){directoryRows=rows},...modules.eligibility,...modules.requesters,...modules.slack,...monitor,claim:surveyClaims.POST,readClaim:surveyClaims.GET,cancel:cancellation.POST,post:route.POST,confirm:confirmations.POST,list:confirmations.GET,async postThenConfirm(req){
  const response=await route.POST(req);if(response.status!==200)return response;
  const result=await response.json();if(!result.awaitingConfirmation)return Response.json(result);
  const released=await modules.slack.confirmNtripDisabled(result.parentTs,'hannah.shu@flyzipline.com');
  return Response.json({...result,...released});
-},signInAs(email){user={displayName:'Dashboard Viewer',email}},now(){return now},anonymous(){user=null},advance(ms){now+=ms},fail(method){failure=method},healthy(){db.prepare('INSERT OR REPLACE INTO slack_lock_code_cleanup VALUES (1,?,NULL)').run(now)},code(){db.prepare('INSERT INTO tower_overrides (tower_id,lock_code,updated_at) VALUES (?,?,?)').run('p2-tower-264','fixture-lock','test')}};
+},signInAs(email){user={userId:'id:'+email.trim().toLowerCase(),displayName:'Dashboard Viewer',email}},now(){return now},anonymous(){user=null},advance(ms){now+=ms},fail(method){failure=method},healthy(){db.prepare('INSERT OR REPLACE INTO slack_lock_code_cleanup VALUES (1,?,NULL)').run(now)},code(){db.prepare('INSERT INTO tower_overrides (tower_id,lock_code,updated_at) VALUES (?,?,?)').run('p2-tower-264','fixture-lock','test')}};
 }
 const body={towerId:'p2-tower-264',siteName:'/USA/DFW/Anna/Walmart-6963'};
 const request=(value=body,origin='https://site.test')=>new Request('https://site.test/api/tower-lowering-requests',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(value)});
@@ -475,4 +510,82 @@ test('unmatched, older, and later lowering cycles keep the standalone alert; thr
   await h.checkTowerAlerts([{tower:'p2-tower-999',site:'US/DFW/Anna/Walmart-6963',lowered:true,at}]);
   assert.equal(h.calls.at(-1).payload.thread_ts,undefined);assert.match(h.calls.at(-1).payload.text,/Tower 999/);
  }finally{h.db.close()}
+});
+
+const surveyRequest=(id,extra={},origin='https://site.test')=>new Request('https://site.test/api/survey-claims',{method:'POST',headers:{origin},body:JSON.stringify({id,confirm:true,...extra})});
+async function surveyFixture(h){await h.sendRaisedSurveyReminder(body.towerId,body.siteName,h.now(),null,'<!subteam^S0CF5RJNGP5|rtk-resurveyors> Survey needed');return h.db.prepare('SELECT * FROM tower_survey_followups ORDER BY reminded_at DESC LIMIT 1').get();}
+
+test('survey reminder links to explicit dashboard claiming; GET and invalid claims never assign or post',async()=>{
+ const h=harness();try{
+  const row=await surveyFixture(h);const link=h.calls[0].payload.blocks[1].elements[0];assert.equal(link.text.text,'I’ll do this survey');assert.equal(new URL(link.url).searchParams.get('surveyClaim'),row.id);
+  const url=new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id));const before=h.calls.length;
+  assert.equal((await(await h.readClaim(url)).json()).canClaim,true);assert.equal(h.calls.length,before);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,null);
+  assert.equal((await h.claim(surveyRequest(row.id,{},'https://evil.test'))).status,403);
+  assert.equal((await h.claim(surveyRequest(row.id,{slackId:'U0OTHER123'}))).status,400);
+  assert.equal((await h.claim(surveyRequest(row.id,{confirm:false}))).status,400);
+  assert.equal((await h.claim(surveyRequest('not-a-survey'))).status,400);
+  h.anonymous();assert.equal((await h.claim(surveyRequest(row.id))).status,401);assert.equal((await h.readClaim(url)).status,401);assert.equal(h.calls.length,before);
+ }finally{h.db.close()}
+});
+
+test('a signed-in viewer claims once, pings their own verified Slack user in the cycle thread, and gets the follow-up',async()=>{
+ const h=harness();try{
+  const row=await surveyFixture(h);h.signInAs('gio.baena@flyzipline.com');
+  const response=await h.claim(surveyRequest(row.id));assert.equal(response.status,200);assert.equal((await response.json()).claimed,true);
+  const saved=h.db.prepare('SELECT * FROM tower_survey_followups').get();assert.equal(saved.claimed_by,'id:gio.baena@flyzipline.com');assert.equal(saved.claimed_slack_id,'U0AS8CQSE02');assert.equal(saved.claim_notice_state,'sent');
+  const notice=h.calls.find(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text));assert.equal(notice.payload.thread_ts,row.parent_ts);assert.match(notice.payload.text,/<@U0AS8CQSE02>/);assert.match(notice.payload.text,/MX shift leads.*create and assign.*Zerp/);
+  const update=h.calls.find(c=>c.method==='chat.update');assert.equal(update.payload.ts,row.reminder_ts);assert.equal(update.payload.channel,row.channel_id);assert.equal(update.payload.blocks.some(b=>b.type==='actions'),false);assert.match(update.payload.text,/Survey volunteer: <@U0AS8CQSE02>/);
+  const posts=h.calls.filter(c=>c.method==='chat.postMessage').length;await h.claim(surveyRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,posts);
+  h.signInAs('other@flyzipline.com');assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,'id:gio.baena@flyzipline.com');
+  const info=await(await h.readClaim(new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id)))).json();assert.equal(info.canClaim,false);assert.equal(info.isMine,false);assert.equal('claimed_by' in info,false);assert.equal('email' in info,false);
+  h.advance(24*60*60_000);assert.equal(await h.sendDueSurveyFollowups(),1);assert.match(h.calls.at(-1).payload.text,/<@U0AS8CQSE02>/);assert.doesNotMatch(h.calls.at(-1).payload.text,/<!subteam/);assert.equal(h.calls.at(-1).payload.thread_ts,row.parent_ts);
+ }finally{h.db.close()}
+});
+
+test('simultaneous survey volunteers cannot both claim or create duplicate thread notices',async()=>{
+ const h=harness();try{
+  const row=await surveyFixture(h);
+  const results=await Promise.allSettled([h.claimSurvey(row.id,{userId:'id:a',displayName:'A',slackId:'U0AAAAAAA1'}),h.claimSurvey(row.id,{userId:'id:b',displayName:'B',slackId:'U0BBBBBBB1'})]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).length,1);
+ }finally{h.db.close()}
+});
+
+test('unmatched Slack identity leaves a survey unclaimed and old-channel claim links cannot post in a new channel',async()=>{
+ const h=harness();try{
+  const row=await surveyFixture(h);h.signInAs('unknown@flyzipline.com');h.fail('users.lookupByEmail');assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,null);
+  h.fail('');h.signInAs('hannah.shu@flyzipline.com');h.db.prepare("UPDATE tower_survey_followups SET channel_id='C0CF79RJJCD'").run();assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.calls.length,1);
+ }finally{h.db.close()}
+});
+
+test('uncertain claim delivery retains the owner, blocks other claimants, and never reposts on retry',async()=>{
+ const h=harness();try{
+  const row=await surveyFixture(h);h.fail('chat.postMessage');const result=await(await h.claim(surveyRequest(row.id))).json();assert.equal(result.claimed,true);assert.match(result.warning,/could not be confirmed/);
+  assert.equal(h.db.prepare('SELECT claim_notice_state FROM tower_survey_followups').get().claim_notice_state,'uncertain');const count=h.calls.length;h.fail('');await h.claim(surveyRequest(row.id));assert.equal(h.calls.length,count);
+  h.signInAs('gio.baena@flyzipline.com');assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.calls.length,count);
+ }finally{h.db.close()}
+});
+
+test('rejected claim notification can be retried only by its owner, and reminder update failures never repost the notice',async()=>{
+ const h=harness();try{
+  const row=await surveyFixture(h);h.fail('invalid_auth');let result=await(await h.claim(surveyRequest(row.id))).json();assert.equal(result.claimed,true);assert.equal(h.db.prepare('SELECT claim_notice_state FROM tower_survey_followups').get().claim_notice_state,'retryable');
+  h.fail('chat.update');result=await(await h.claim(surveyRequest(row.id))).json();assert.match(result.warning,/reminder label/);assert.equal(h.db.prepare('SELECT claim_notice_state FROM tower_survey_followups').get().claim_notice_state,'sent');
+  const posts=h.calls.filter(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).length;h.fail('');await h.claim(surveyRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).length,posts);
+ }finally{h.db.close()}
+});
+
+test('survey claims stay independent for later cycles and migration preserves already queued reminders',async()=>{
+ const h=harness();try{
+  const first=await surveyFixture(h);await h.claim(surveyRequest(first.id));h.advance(1000);const second=await surveyFixture(h);assert.notEqual(first.id,second.id);assert.equal((await h.getSurveyClaim(second.id,'id:hannah.shu@flyzipline.com')).canClaim,true);
+  h.db.prepare('UPDATE tower_survey_followups SET reminder_text=NULL WHERE id=?').run(second.id);h.signInAs('gio.baena@flyzipline.com');assert.equal((await h.claim(surveyRequest(second.id))).status,200);
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_ntrip_approvals').get().n,0);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);
+ }finally{h.db.close()}
+});
+
+test('the additive survey migration preserves existing queued cycle data with unclaimed defaults',()=>{
+ const db=new DatabaseSync(':memory:');try{
+  db.exec(fs.readFileSync(new URL('../drizzle/0008_tower_survey_followups.sql',import.meta.url),'utf8'));db.exec(fs.readFileSync(new URL('../drizzle/0012_slack_followup_channel.sql',import.meta.url),'utf8'));
+  db.prepare('INSERT INTO tower_survey_followups (id,tower_id,site_name,parent_ts,reminder_ts,reminded_at,due_at) VALUES (?,?,?,?,?,?,?)').run('old','p2-tower-264','Anna','1700000000.1','1700000000.2',123,456);
+  const before=db.prepare('SELECT * FROM tower_survey_followups').get();db.exec(fs.readFileSync(new URL('../drizzle/0013_brainy_silvermane.sql',import.meta.url),'utf8'));const after=db.prepare('SELECT * FROM tower_survey_followups').get();
+  for(const key of Object.keys(before))assert.equal(after[key],before[key]);assert.equal(after.claimed_by,null);assert.equal(after.claim_notice_state,null);assert.equal(after.reminder_text,null);
+ }finally{db.close()}
 });

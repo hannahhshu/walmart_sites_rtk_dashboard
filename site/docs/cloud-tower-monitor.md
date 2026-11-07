@@ -13,3 +13,7 @@ See [cycle threading](tower-cycle-threads.md) for parent selection, retries, and
 ## Version 72 recipient update
 
 New NTRIP lowering requests now tag @rtk-resurveyors, superseding the earlier @dfw-gsso-oncall mention. Survey reminders use the same group. Group membership grants no dashboard permissions; the existing NTRIP approval allowlist is unchanged.
+
+## Survey volunteering (v75)
+
+New reminders include a Slack-to-dashboard claim button. One signed-in volunteer is saved per cycle and mentioned in its thread. MX shift leads still create/assign the Zerp work order. The 24-hour follow-up mentions that volunteer, or @rtk-resurveyors when unclaimed. Existing queues and timing remain intact. See [survey claiming](survey-claims.md).

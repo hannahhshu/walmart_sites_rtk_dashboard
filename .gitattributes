@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Preserve the exact published Site snapshot bytes across platforms.
+site/** -text

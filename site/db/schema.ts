@@ -54,6 +54,7 @@ export const towerLoweringThreads = sqliteTable("tower_lowering_threads", {
 
 export const towerSurveyFollowups = sqliteTable("tower_survey_followups", {
   id: text("id").primaryKey(),
+  channelId: text("channel_id").notNull().default("C0C4DH5MTHB"),
   towerId: text("tower_id").notNull(),
   siteName: text("site_name").notNull(),
   parentTs: text("parent_ts").notNull(),
@@ -61,6 +62,13 @@ export const towerSurveyFollowups = sqliteTable("tower_survey_followups", {
   remindedAt: integer("reminded_at").notNull(),
   dueAt: integer("due_at").notNull(),
   followupTs: text("followup_ts"),
+  reminderText: text("reminder_text"),
+  claimedBy: text("claimed_by"),
+  claimedName: text("claimed_name"),
+  claimedSlackId: text("claimed_slack_id"),
+  claimedAt: integer("claimed_at"),
+  claimNoticeTs: text("claim_notice_ts"),
+  claimNoticeState: text("claim_notice_state"),
 });
 
 export const towerNtripApprovals = sqliteTable("tower_ntrip_approvals", {

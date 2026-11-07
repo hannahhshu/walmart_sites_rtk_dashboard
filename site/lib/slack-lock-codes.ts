@@ -2,7 +2,10 @@ import { env } from "cloudflare:workers";
 import { canConfirmNtrip } from "./ntrip-access";
 import { hasDashboardEditAccess } from "./dashboard-editors";
 
-const CHANNEL = "C0C4DH5MTHB";
+// Normal delivery restored; keep both channels for historical cleanup/cancellation.
+const ORIGINAL_CHANNEL = "C0C4DH5MTHB";
+const CHANNEL: string = "C0C4DH5MTHB";
+const KNOWN_CHANNELS = new Set([ORIGINAL_CHANNEL, "C0CF79RJJCD"]);
 const TEAM = "T1NMQSRKN";
 const RESURVEYORS = "<!subteam^S0CF5RJNGP5|rtk-resurveyors>";
 const THREE_HOURS = 3 * 60 * 60_000;
@@ -13,7 +16,7 @@ function database() {
   return env.DB;
 }
 
-async function slack(method: "chat.postMessage" | "chat.delete" | "auth.test", payload: object) {
+async function slack(method: "chat.postMessage" | "chat.update" | "chat.delete" | "auth.test", payload: object) {
   const token = await env.SECRET_SLACK_BOT_TOKEN?.get();
   if (!token?.startsWith("xoxb-")) throw new Error("Slack bot token is unavailable.");
   const response = await fetch(`https://slack.com/api/${method}`, {
@@ -31,14 +34,15 @@ async function slack(method: "chat.postMessage" | "chat.delete" | "auth.test", p
   return result;
 }
 
-async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string) {
+async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string) {
   const result = await slack("chat.postMessage", {
     channel: CHANNEL, text, mrkdwn: allowMentions, unfurl_links: false, unfurl_media: false,
     blocks: [{ type: "section", text: allowMentions ? { type: "mrkdwn", text } : { type: "plain_text", text, emoji: false } },
       ...(confirmationId ? [{type: "actions", elements: [
         {type: "button", text: {type: "plain_text", text: "Confirm NTRIP disabled"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
         {type: "button", text: {type: "plain_text", text: "Cancel request"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
-      ]}] : [])],
+      ]}] : []),
+      ...(surveyId ? [{type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "I’ll do this survey"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?surveyClaim=${encodeURIComponent(surveyId)}`}]}] : [])],
     ...(parentTs ? { thread_ts: parentTs, reply_broadcast: false } : {}),
   });
   if (result.channel !== CHANNEL || !result.ts || !/^\d+\.\d+$/.test(result.ts)) {
@@ -75,6 +79,8 @@ export async function sendLoweringThread(towerId: string, siteName: string, requ
       "Slack invalid_auth.", "Slack not_authed.", "Slack missing_scope.",
       "Slack not_in_channel.", "Slack token_revoked.", "Slack bot token is unavailable.",
     ].includes(error.message)) throw error;
+    // The legacy webhook is pinned to the original channel.
+    if (CHANNEL !== ORIGINAL_CHANNEL) throw error;
     const webhook = await env.SECRET_SLACK_WEBHOOK_URL?.get();
     if (!webhook || !/^https:\/\/hooks\.slack\.com\/services\//.test(webhook)) throw error;
     const response = await fetch(webhook, {
@@ -114,7 +120,7 @@ export async function cancelLoweringRequest(parentTs: string, actorEmail: string
   if (!row) throw new Error("Lowering request was not found.");
   if (row.requester_email !== email && !await hasDashboardEditAccess(email)) throw new Error("Only the requester or a dashboard editor can cancel this request.");
   if (row.status === "cancelled") return {cancelled:true};
-  if (row.channel_id !== CHANNEL) throw new Error("Invalid lowering request channel.");
+  if (!KNOWN_CHANNELS.has(row.channel_id)) throw new Error("Invalid lowering request channel.");
   if (row.lowered_at !== null) throw new Error("This tower has already been reported lowered. This request cannot be cancelled.");
   if (!["pending", "cancel_failed", "cancelling"].includes(row.status)) throw new Error("This request cannot be cancelled after code release has started.");
   const now = Date.now();
@@ -125,7 +131,7 @@ export async function cancelLoweringRequest(parentTs: string, actorEmail: string
   if (claimed.meta.changes !== 1) throw new Error("Cancellation or code release is already in progress. Refresh the dashboard.");
   try {
     await db.prepare("UPDATE tower_lowering_threads SET cancelled_at = ? WHERE parent_ts = ?").bind(now, parentTs).run();
-    await slack("chat.delete", {channel:CHANNEL,ts:parentTs});
+    await slack("chat.delete", {channel:row.channel_id,ts:parentTs});
     await db.prepare("UPDATE tower_ntrip_approvals SET status = 'cancelled' WHERE parent_ts = ? AND status = 'cancelling' AND cancelled_at = ?")
       .bind(parentTs, now).run();
     return {cancelled:true};
@@ -142,6 +148,9 @@ export async function confirmNtripDisabled(parentTs: string, actorEmail: string)
   const approval = await db.prepare("SELECT tower_id, site_name, status, created_at FROM tower_ntrip_approvals WHERE parent_ts = ?")
     .bind(parentTs).first<{tower_id: string; site_name: string; status: string; created_at: number}>();
   if (!approval) throw new Error("Lowering request was not found.");
+  const thread = await db.prepare("SELECT channel_id FROM tower_lowering_threads WHERE parent_ts = ?")
+    .bind(parentTs).first<{channel_id:string}>();
+  if (thread?.channel_id !== CHANNEL) throw new Error("This request belongs to the previous Slack channel. Create a new request in the current channel.");
   if (approval.status === "sent") return { sent: true, codeSent: true, alreadySent: true };
   if (Date.now() - approval.created_at > 24 * 60 * 60_000) throw new Error("This request has expired. Create a new lowering request.");
   const claimed = await db.prepare("UPDATE tower_ntrip_approvals SET status = 'sending', confirmed_by = ?, confirmed_at = ? WHERE parent_ts = ? AND status = 'pending'")
@@ -201,7 +210,8 @@ export async function sendLoweredNoticeInRequestThread(towerId: string, loweredA
   const thread = await db.prepare("SELECT parent_ts, channel_id, lowered_at, cancelled_at FROM tower_lowering_threads WHERE tower_id = ? AND (created_at <= ? OR lowered_at = ?) ORDER BY CASE WHEN lowered_at = ? THEN 0 ELSE 1 END, created_at DESC, parent_ts DESC LIMIT 1")
     .bind(towerId, loweredAt, loweredAt, loweredAt).first<{ parent_ts: string; channel_id: string; lowered_at: number | null; cancelled_at:number|null }>();
   if (!thread || thread.cancelled_at !== null || (thread.lowered_at !== null && thread.lowered_at !== loweredAt)) return false;
-  if (thread.channel_id !== CHANNEL) throw new Error("Invalid lowering thread channel.");
+  if (!KNOWN_CHANNELS.has(thread.channel_id)) throw new Error("Invalid lowering thread channel.");
+  if (thread.channel_id !== CHANNEL) return false;
   // If Slack succeeded but the monitor state save failed, don't send it again.
   if (thread.lowered_at === loweredAt) return true;
   await post(text, thread.parent_ts);
@@ -226,24 +236,27 @@ export async function sendRaisedSurveyReminder(towerId: string, siteName: string
   // Follow the completed lowering cycle, even if a newer request has since been made.
   const thread = await db.prepare("SELECT parent_ts, channel_id FROM tower_lowering_threads WHERE tower_id = ? AND lowered_at = ? AND lowered_at <= ? AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 1")
     .bind(towerId, loweredAt, raisedAt).first<{ parent_ts: string; channel_id: string }>();
-  if (thread && thread.channel_id !== CHANNEL) throw new Error("Invalid survey thread channel.");
+  if (thread && !KNOWN_CHANNELS.has(thread.channel_id)) throw new Error("Invalid survey thread channel.");
+  const parentTs = thread?.channel_id === CHANNEL ? thread.parent_ts : undefined;
   // Includes request roots and unrequested lowered-alert roots. Older cycles
   // with no saved root retain a standalone reminder as their follow-up parent.
-  const reminderTs = await post(text, thread?.parent_ts, true);
+  const reminderTs = await post(text, parentTs, true, undefined, id);
   const now = Date.now();
-  await db.prepare("INSERT INTO tower_survey_followups (id,tower_id,site_name,parent_ts,reminder_ts,reminded_at,due_at) VALUES (?,?,?,?,?,?,?)")
-    .bind(id, towerId, siteName, thread?.parent_ts || reminderTs, reminderTs, now, now + 24 * 60 * 60_000).run();
+  await db.prepare("INSERT INTO tower_survey_followups (id,tower_id,site_name,parent_ts,reminder_ts,reminded_at,due_at,channel_id,reminder_text) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(id, towerId, siteName, parentTs || reminderTs, reminderTs, now, now + 24 * 60 * 60_000, CHANNEL, text).run();
 }
 
 // Called under the monitor's existing lease, independent of current tower position.
 export async function sendDueSurveyFollowups() {
   const db = database();
-  const rows = await db.prepare("SELECT id,tower_id,site_name,parent_ts FROM tower_survey_followups WHERE followup_ts IS NULL AND due_at <= ? ORDER BY due_at LIMIT 50")
-    .bind(Date.now()).all<{ id: string; tower_id: string; site_name: string; parent_ts: string }>();
+  const rows = await db.prepare("SELECT id,tower_id,site_name,parent_ts,channel_id,claimed_slack_id FROM tower_survey_followups WHERE followup_ts IS NULL AND due_at <= ? ORDER BY due_at LIMIT 50")
+    .bind(Date.now()).all<{ id: string; tower_id: string; site_name: string; parent_ts: string; channel_id:string; claimed_slack_id:string|null }>();
   let sent = 0;
   for (const row of rows.results) {
+    if (!KNOWN_CHANNELS.has(row.channel_id)) throw new Error("Invalid follow-up channel.");
     const site = row.site_name.replace(/[<>&\r\n]/g, " ");
-    const ts = await post(`${RESURVEYORS} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.parent_ts, true);
+    const recipient = row.claimed_slack_id && /^[UW][A-Z0-9]{8,}$/.test(row.claimed_slack_id) ? `<@${row.claimed_slack_id}>` : RESURVEYORS;
+    const ts = await post(`${recipient} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.channel_id === CHANNEL ? row.parent_ts : undefined, true);
     await db.prepare("UPDATE tower_survey_followups SET followup_ts = ? WHERE id = ?")
       .bind(ts, row.id).run();
     sent++;
@@ -273,8 +286,8 @@ export async function cleanupExpiredLockCodes() {
         .bind(now + 5 * 60_000, lease, row.id, now).run();
       if (!claimed.meta.changes) continue;
       try {
-        if (row.channel_id !== CHANNEL || row.code_message_ts === row.parent_ts) throw new Error("Invalid cleanup target.");
-        await slack("chat.delete", { channel: CHANNEL, ts: row.code_message_ts });
+        if (!KNOWN_CHANNELS.has(row.channel_id) || row.code_message_ts === row.parent_ts) throw new Error("Invalid cleanup target.");
+        await slack("chat.delete", { channel: row.channel_id, ts: row.code_message_ts });
         await db.prepare("UPDATE slack_lock_code_messages SET deleted_at = ?, last_error = NULL, lease_until = 0 WHERE id = ? AND lease_id = ?")
           .bind(Date.now(), row.id, lease).run();
         deleted++;
@@ -296,4 +309,60 @@ export async function cleanupExpiredLockCodes() {
       .bind(now, message).run();
     throw new Error(message);
   }
+}
+
+// Survey volunteering is separate from NTRIP approval and Zerp assignment.
+type SurveyRow = {id:string; tower_id:string; site_name:string; parent_ts:string; reminder_ts:string; channel_id:string; reminder_text:string|null; claimed_by:string|null; claimed_name:string|null; claimed_slack_id:string|null; claimed_at:number|null; claim_notice_ts:string|null; claim_notice_state:string|null};
+const SURVEY_COLUMNS = "id,tower_id,site_name,parent_ts,reminder_ts,channel_id,reminder_text,claimed_by,claimed_name,claimed_slack_id,claimed_at,claim_notice_ts,claim_notice_state";
+
+export async function getSurveyClaim(id:string, actorUserId:string) {
+  const row = await database().prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>();
+  if (!row || row.channel_id !== CHANNEL) throw new Error("This survey is unavailable in the current Slack channel.");
+  return {id:row.id, towerId:row.tower_id, siteName:row.site_name, claimedName:row.claimed_name,
+    claimedSlackId:row.claimed_slack_id, claimedAt:row.claimed_at, isMine:row.claimed_by === actorUserId,
+    canClaim:!row.claimed_by, noticeState:row.claim_notice_state,
+    slackUrl:`https://flyzipline.enterprise.slack.com/archives/${row.channel_id}/p${row.parent_ts.replace('.', '')}`};
+}
+
+async function updateSurveyClaimMessage(row:SurveyRow) {
+  if (!row.claimed_slack_id || !/^[UW][A-Z0-9]{8,}$/.test(row.claimed_slack_id)) throw new Error("Invalid survey owner.");
+  const text = row.reminder_text || `RTK survey requested for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g, ' ')}.`;
+  const assigned = `Survey volunteer: <@${row.claimed_slack_id}>. MX shift leads still need to create and assign the Zerp work order.`;
+  // Updating this exact bot reminder is idempotent; the claim action is removed.
+  await slack("chat.update", {channel:row.channel_id, ts:row.reminder_ts, text:text+"\n\n"+assigned,
+    blocks:[{type:"section",text:{type:"mrkdwn",text}}, {type:"context",elements:[{type:"mrkdwn",text:assigned}]}]});
+}
+
+export async function claimSurvey(id:string, actor:{userId:string; displayName:string; slackId:string}) {
+  const db = database();
+  const actorId = actor.userId;
+  if (!actorId || !/^[UW][A-Z0-9]{8,}$/.test(actor.slackId)) throw new Error("A verified Slack account is required to claim a survey.");
+  let row = await db.prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>();
+  if (!row || row.channel_id !== CHANNEL) throw new Error("This survey is unavailable in the current Slack channel.");
+  if (row.claimed_by && row.claimed_by !== actorId) throw new Error("Someone has already claimed this survey. Check its Slack thread.");
+  if (!row.claimed_by) {
+    const won = await db.prepare("UPDATE tower_survey_followups SET claimed_by = ?, claimed_name = ?, claimed_slack_id = ?, claimed_at = ?, claim_notice_state = 'sending' WHERE id = ? AND claimed_by IS NULL")
+      .bind(actorId, actor.displayName.replace(/[\r\n\x00-\x1f]/g,' ').slice(0,200), actor.slackId, Date.now(), id).run();
+    if (won.meta.changes !== 1) throw new Error("This survey was just claimed. Refresh to see its owner.");
+  } else if (row.claim_notice_state === 'sent') {
+    try { await updateSurveyClaimMessage(row); return {claimed:true, alreadyClaimed:true}; }
+    catch { return {claimed:true, alreadyClaimed:true, warning:"Your claim is saved. The Slack reminder could not be updated; use the thread reply."}; }
+  } else if (row.claim_notice_state === 'retryable') {
+    const won = await db.prepare("UPDATE tower_survey_followups SET claim_notice_state = 'sending' WHERE id = ? AND claimed_by = ? AND claim_notice_state = 'retryable'").bind(id,actorId).run();
+    if (won.meta.changes !== 1) throw new Error("Claim notification is already in progress. Check Slack.");
+  } else {
+    return {claimed:true, alreadyClaimed:true, warning:"Your claim is saved, but Slack delivery is in progress or uncertain. Check the thread; do not post another claim."};
+  }
+  row = (await db.prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>())!;
+  try {
+    const site = row.site_name.replace(/[<>&\r\n]/g,' ');
+    const ts = await post(`<@${row.claimed_slack_id}> has volunteered for the RTK survey of tower ${row.tower_id} at ${site}. MX shift leads, please create and assign the Zerp work order to them and share its link in this thread.`,row.parent_ts,true);
+    await db.prepare("UPDATE tower_survey_followups SET claim_notice_ts = ?, claim_notice_state = 'sent' WHERE id = ?").bind(ts,id).run();
+  } catch (error) {
+    const definitive = error instanceof Error && /^Slack (invalid_auth|not_authed|missing_scope|not_in_channel|channel_not_found|token_revoked)\.$/.test(error.message);
+    await db.prepare("UPDATE tower_survey_followups SET claim_notice_state = ? WHERE id = ?").bind(definitive ? 'retryable' : 'uncertain',id).run();
+    return {claimed:true, warning:definitive ? "Your claim is saved, but Slack rejected the notification. Retry after bot access is fixed." : "Your claim is saved, but Slack delivery could not be confirmed. Check the thread before taking any further action."};
+  }
+  try { await updateSurveyClaimMessage(row); return {claimed:true}; }
+  catch { return {claimed:true, warning:"Your claim is saved and posted in the thread. The reminder label could not be updated; use the thread reply."}; }
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `tower_survey_followups` ADD `channel_id` text DEFAULT 'C0C4DH5MTHB' NOT NULL;

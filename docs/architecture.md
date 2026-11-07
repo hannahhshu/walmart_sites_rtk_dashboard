@@ -26,7 +26,10 @@ flowchart TD
     G --> H[Observe tower lowered then raised]
     H --> I[At least 30 minutes raised in fresh observations]
     I --> J[Threaded survey reminder mentions RTK Resurveyors]
-    J --> K[One follow-up due after 24 hours]
+    J --> V[Volunteer confirms via dashboard]
+    V --> M[MX lead assigns Zerp work order]
+    M --> K[24-hour follow-up mentions volunteer]
+    J --> U[Unclaimed: follow-up tags RTK Resurveyors]
 ```
 
 Slack confirmation and cancellation buttons are URL buttons into the authenticated dashboard. The person must explicitly confirm in a dialog. Incoming Slack replies and reactions are not consumed. NTRIP disabling and physical tower movement are human actions.
@@ -60,7 +63,7 @@ Paths in this table are relative to `site/`. Authorization uses Sites-authentica
 - Operational Slack timestamps use `America/Chicago`. The cloud schedules are configured with `America/Los_Angeles`; scheduling timezone and event-display timezone are different concerns.
 - A lowering/resurvey cycle uses its matching request thread. Without a request, the lowered alert starts a new thread and subsequent survey reminders and follow-ups reply there. A later cycle gets a new thread. Legacy cycles without a saved lowering parent use the raised reminder as the follow-up parent. NTRIP requests and survey messages mention @rtk-resurveyors. The explicit NTRIP confirmation allowlist remains unchanged.
 
-There is no incident.io integration, automated survey assignment, completion parser, or incident closure in this version.
+There is no incident.io integration, automated Zerp assignment, completion parser, or incident closure. Survey volunteering is separate from actual work-order assignment; see [survey claims](../site/docs/survey-claims.md).
 
 ## Persistent state
 

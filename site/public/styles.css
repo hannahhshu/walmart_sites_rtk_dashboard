@@ -598,3 +598,7 @@ html[data-theme=dark] .table-wrap tbody tr.site-group-start td{border-top-color:
 .dashboard-info-footer{display:flex;justify-content:flex-end;border-top:1px solid var(--border);padding:14px 24px}
 .dashboard-info-done{border:0;border-radius:7px;background:var(--brand);color:#fff;padding:9px 22px;font:inherit;font-weight:600;cursor:pointer}
 @media(max-width:520px){.dashboard-info-access{grid-template-columns:1fr}.dashboard-info-dialog>.editor-access-heading{padding:20px 18px 14px}.dashboard-info-content{padding:4px 18px 16px}.dashboard-info-footer{padding:14px 18px}}
+
+.survey-linked-claim{margin:16px 20px;padding:20px;border:1px solid var(--brand);border-radius:10px;background:var(--surface);color:var(--ink)}
+.survey-linked-claim h2{margin-top:0;font-size:20px}
+.survey-linked-claim p{line-height:1.6}
