@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 6, 2026**, at Sites version **78**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 6, 2026**, at Sites version **79**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -97,7 +97,7 @@ The How to use guide now explains summary cards, equipment, search/filtering, mi
 
 ## Version 75: survey volunteering
 
-New raised-survey reminders include I’ll do this survey. The Slack URL opens an authenticated dashboard confirmation; GET and link opening never claim. One stable Sites user ID reserves each cycle with a verified Slack mention. The bot replies in the same thread asking MX shift leads to create/assign the work order, labels the reminder with its volunteer, removes the claim action, and addresses the existing 24-hour follow-up to that person. Unclaimed cycles still tag @rtk-resurveyors. Claims grant no editor/NTRIP permission and create no Zerp records. See [survey claims](../site/docs/survey-claims.md).
+New raised-survey reminders include I’ll do this survey. The Slack URL opens an authenticated dashboard confirmation; GET and link opening never claim. One stable Sites user ID reserves each cycle with a verified Slack mention. The bot replies in the same thread asking MX shift leads to create/assign the work order, labels the reminder with its volunteer, removes the claim action, and always addresses the existing 24-hour follow-up to @rtk-resurveyors. Claims grant no editor/NTRIP permission and create no Zerp records. See [survey claims](../site/docs/survey-claims.md).
 
 Reconciled from published v74 in a clean checkout. Delivery remains C0C4DH5MTHB. Migration 0012 retains historical follow-up channels; 0013 only adds nullable claim fields. Unpublished native Slack interaction work in the previous checkout was left untouched.
 
@@ -112,3 +112,7 @@ The authenticated owner can open /api/survey-claims/test to view a read-only pag
 ## Version 78: iframe workflow links
 
 A live test exposed that the outer Site page retained Slack query parameters while its same-origin dashboard iframe had none. workflowQueryValue now reads a local workflow ID first, then the same-origin parent query, with a guarded fallback for cross-origin parents. Both surveyClaim and ntripRequest use it; server authentication and explicit POST confirmation remain authoritative. A focused regression covers this actual wrapper path. The test message was posted by RTK Survery only in #rtk-bot-test at 1794012209.124459.
+
+## Version 79: group-only completion follow-up
+
+The 24-hour completion follow-up always tags @rtk-resurveyors, regardless of a saved survey volunteer. The claim owner, same-thread routing, queue/timers, and permissions stay unchanged. The test preview spells the group handle without an actual group ping.

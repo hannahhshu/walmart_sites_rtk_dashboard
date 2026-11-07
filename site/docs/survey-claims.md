@@ -6,7 +6,7 @@ The server derives the actor’s stable Sites user ID from getChatGPTUser and re
 
 Migration 0013 adds nullable claim fields to tower_survey_followups. A conditional UPDATE reserves each cycle for exactly one user. It preserves existing monitor state and follow-up times. Claims belong to a cycle, not permanently to a tower. A later cycle can have another volunteer.
 
-After reservation the bot replies in the same stored thread with the volunteer’s @mention and asks MX shift leads to create and assign the Zerp work order and share its link. The bot updates its survey reminder to show the volunteer and removes its claim action. The 24-hour follow-up mentions the saved volunteer; an unclaimed cycle still mentions @rtk-resurveyors. Timing remains the existing hourly schedule.
+After reservation the bot replies in the same stored thread with the volunteer’s @mention and asks MX shift leads to create and assign the Zerp work order and share its link. The bot updates its survey reminder to show the volunteer and removes its claim action. The 24-hour follow-up always mentions @rtk-resurveyors, whether or not the cycle has a volunteer. The volunteer remains saved and visible in the thread. Timing remains the existing hourly schedule.
 
 This records a volunteer, not a Zerp assignment. It does not create work orders, change RTK status, certify a survey, or close work automatically. There is no self-service release/reassignment or survey-complete button in this version. Plain Slack replies are not parsed.
 

@@ -1,6 +1,6 @@
 # Handoff validation
 
-Validated on November 6, 2026 against published Site version 78, source commit `805fdeedcf8785a1df8feda0ba26bb34c66deabf`.
+Validated on November 6, 2026 against published Site version 79, source commit `b1197ede6e6cdbd5b09a1a043ffb23c26259a83a`.
 
 - Exported 185 tracked source files into `site/`; omitted generated `tsconfig.tsbuildinfo`. No Site repository history, credentials, installed packages, live D1 data, or local tool state were copied.
 - Application files match the captured published source. The two copied operational guides were corrected to remove obsolete test-label/Jared instructions and describe current approval/cancellation behavior. The snapshot records those documentation exceptions.
@@ -36,3 +36,5 @@ All 52 affected tests passed, including fixed test-channel routing, test/operati
 The owner browser form passed its focused test: GET is read-only, a same-origin form submit creates one test, repeated submission cannot duplicate it, and other users are denied. TypeScript and production build passed.
 
 The iframe-link regression passed with parent/local precedence and blocked cross-origin access. JavaScript syntax and production build passed. Live test message posting was verified through Slack readback; final claim verification is recorded in the chat.
+
+Version 79: all 54 affected tests, TypeScript, whitespace checks, and the supported production build passed. The claimed-survey regression confirms group-only follow-up mentions while preserving its volunteer and thread. No live test or operational Slack messages were sent for this change.

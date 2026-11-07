@@ -28,7 +28,7 @@ flowchart TD
     I --> J[Threaded survey reminder mentions RTK Resurveyors]
     J --> V[Volunteer confirms via dashboard]
     V --> M[MX lead assigns Zerp work order]
-    M --> K[24-hour follow-up mentions volunteer]
+    M --> K[24-hour follow-up tags RTK Resurveyors]
     J --> U[Unclaimed: follow-up tags RTK Resurveyors]
 ```
 

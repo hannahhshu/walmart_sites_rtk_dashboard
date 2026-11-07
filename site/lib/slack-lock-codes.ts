@@ -257,7 +257,7 @@ export async function sendDueSurveyFollowups() {
   for (const row of rows.results) {
     if (!KNOWN_CHANNELS.has(row.channel_id)) throw new Error("Invalid follow-up channel.");
     const site = row.site_name.replace(/[<>&\r\n]/g, " ");
-    const recipient = row.claimed_slack_id && /^[UW][A-Z0-9]{8,}$/.test(row.claimed_slack_id) ? `<@${row.claimed_slack_id}>` : RESURVEYORS;
+    const recipient = RESURVEYORS;
     const ts = await post(`${recipient} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.channel_id === CHANNEL ? row.parent_ts : undefined, true);
     await db.prepare("UPDATE tower_survey_followups SET followup_ts = ? WHERE id = ?")
       .bind(ts, row.id).run();
@@ -393,7 +393,7 @@ export async function testSurveyClaim(requestId:string, action:"create"|"followu
     if(!row.claimed_slack_id || !row.claimed_by)throw new Error("Claim the test survey first.");
     const won=await db.prepare("UPDATE tower_survey_followups SET followup_ts = 'sending' WHERE id = ? AND followup_ts IS NULL").bind(id).run();
     if(won.meta.changes===1){
-      const ts=await post(`THIS IS A TEST — <@${row.claimed_slack_id}> survey completion follow-up preview. In a real cycle this arrives after 24 hours on the next successful hourly check. Please confirm the test claim appeared correctly. No survey or work order is required.`,row.parent_ts,true,undefined,undefined,TEST_CHANNEL);
+      const ts=await post(`THIS IS A TEST — @rtk-resurveyors survey completion follow-up preview (group mention suppressed in this test). In a real cycle this arrives after 24 hours on the next successful hourly check. Please confirm the test claim appeared correctly. No survey or work order is required.`,row.parent_ts,true,undefined,undefined,TEST_CHANNEL);
       await db.prepare("UPDATE tower_survey_followups SET followup_ts = ? WHERE id = ?").bind(ts,id).run();
     }
   }

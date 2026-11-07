@@ -528,7 +528,7 @@ test('survey reminder links to explicit dashboard claiming; GET and invalid clai
  }finally{h.db.close()}
 });
 
-test('a signed-in viewer claims once, pings their own verified Slack user in the cycle thread, and gets the follow-up',async()=>{
+test('a viewer claims once and is mentioned in the thread, while completion follow-ups always tag RTK Resurveyors',async()=>{
  const h=harness();try{
   const row=await surveyFixture(h);h.signInAs('gio.baena@flyzipline.com');
   const response=await h.claim(surveyRequest(row.id));assert.equal(response.status,200);assert.equal((await response.json()).claimed,true);
@@ -538,7 +538,7 @@ test('a signed-in viewer claims once, pings their own verified Slack user in the
   const posts=h.calls.filter(c=>c.method==='chat.postMessage').length;await h.claim(surveyRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,posts);
   h.signInAs('other@flyzipline.com');assert.equal((await h.claim(surveyRequest(row.id))).status,409);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,'id:gio.baena@flyzipline.com');
   const info=await(await h.readClaim(new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id)))).json();assert.equal(info.canClaim,false);assert.equal(info.isMine,false);assert.equal('claimed_by' in info,false);assert.equal('email' in info,false);
-  h.advance(24*60*60_000);assert.equal(await h.sendDueSurveyFollowups(),1);assert.match(h.calls.at(-1).payload.text,/<@U0AS8CQSE02>/);assert.doesNotMatch(h.calls.at(-1).payload.text,/<!subteam/);assert.equal(h.calls.at(-1).payload.thread_ts,row.parent_ts);
+  h.advance(24*60*60_000);assert.equal(await h.sendDueSurveyFollowups(),1);assert.match(h.calls.at(-1).payload.text,/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);assert.doesNotMatch(h.calls.at(-1).payload.text,/<@[UW][A-Z0-9]+>/);assert.equal(h.calls.at(-1).payload.thread_ts,row.parent_ts);
  }finally{h.db.close()}
 });
 
@@ -599,7 +599,7 @@ test('owner test survey stays in the test channel, excludes operational queues a
   const parent=h.calls.at(-1);assert.equal(parent.payload.channel,'C0CF79RJJCD');assert.match(parent.payload.text,/THIS IS A TEST/);assert.doesNotMatch(parent.payload.text,/<@|<!subteam/);assert.equal(new URL(parent.payload.blocks[1].elements[0].url).searchParams.get('surveyClaim'),fixture.id);
   await h.createSurveyTest(testSurveyRequest());assert.equal(h.calls.length,initial+1);assert.equal((await h.surveyFollowupStatus()).pending,1);
   const claim=await h.claim(surveyRequest(fixture.id));assert.equal(claim.status,200);assert.ok(h.calls.slice(initial).every(call=>call.payload.channel==='C0CF79RJJCD'));assert.match(h.calls.at(-2).payload.text,/THIS IS A TEST/);assert.match(h.calls.at(-2).payload.text,/do not create a real work order/);
-  const noticeCount=h.calls.length;assert.equal((await h.createSurveyTest(testSurveyRequest('followup'))).status,200);assert.match(h.calls.at(-1).payload.text,/THIS IS A TEST.*<@U0BUG9BS6Q3>/);assert.equal(h.calls.at(-1).payload.thread_ts,parent.payload.thread_ts||h.db.prepare('SELECT parent_ts FROM tower_survey_followups WHERE id=?').get(fixture.id).parent_ts);
+  const noticeCount=h.calls.length;assert.equal((await h.createSurveyTest(testSurveyRequest('followup'))).status,200);assert.match(h.calls.at(-1).payload.text,/THIS IS A TEST.*@rtk-resurveyors/);assert.equal(h.calls.at(-1).payload.thread_ts,parent.payload.thread_ts||h.db.prepare('SELECT parent_ts FROM tower_survey_followups WHERE id=?').get(fixture.id).parent_ts);
   await h.createSurveyTest(testSurveyRequest('followup'));assert.equal(h.calls.length,noticeCount+1);
   h.advance(25*60*60_000);assert.equal(await h.sendDueSurveyFollowups(),1);assert.equal(h.calls.at(-1).payload.channel,'C0C4DH5MTHB');
   assert.equal(h.db.prepare('SELECT due_at FROM tower_survey_followups WHERE id=?').get(real.id).due_at,real.due_at);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_alert_monitor').get().n,0);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_overrides').get().n,0);

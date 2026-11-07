@@ -18,4 +18,4 @@ New NTRIP lowering requests now tag @rtk-resurveyors, superseding the earlier @d
 
 ## Survey volunteering (v75)
 
-New reminders include a Slack-to-dashboard claim button. One signed-in volunteer is saved per cycle and mentioned in its thread. MX shift leads still create/assign the Zerp work order. The 24-hour follow-up mentions that volunteer, or @rtk-resurveyors when unclaimed. Existing queues and timing remain intact. See [survey claiming](survey-claims.md).
+New reminders include a Slack-to-dashboard claim button. One signed-in volunteer is saved per cycle and mentioned in its thread. MX shift leads still create/assign the Zerp work order. The 24-hour follow-up always tags @rtk-resurveyors, even when a volunteer is saved. Existing queues and timing remain intact. See [survey claiming](survey-claims.md).
