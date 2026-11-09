@@ -1,28 +1,102 @@
-# RTK site operations dashboard
+# Walmart RTK Site Dashboard
 
-A local dashboard for Walmart site records, tower positions, dock/ZIP mappings, and GSSO-entered RTK unit statuses.
+A local web dashboard for Walmart sites with RTK towers. It shows tower, dock, and ZIP mappings from Snowflake, plus RTK tags, ZIP last-seen time, RTK status, tower position, local IP address, and lock-code fields.
 
-## Run locally
+## Requirements
 
-Requires Node.js 20 or newer. In PowerShell, run `npm.cmd install` and then `npm.cmd start`. Open http://localhost:3000.
+- Node.js 20 or newer
+- npm (installed with Node.js)
+- Snowflake account access to the tables listed in [Snowflake setup](#snowflake-setup) for live data
 
-## Snowflake tower data
+The dashboard can start without Snowflake credentials, but the live tower, dock, and ZIP data requires a working Snowflake connection.
 
-Copy `.env.example` to `.env` and fill in the settings approved by your Snowflake admin. The server reads `.env` at startup. The file is ignored by Git; never put real values in `.env.example` or browser code.
+## Run on Windows
 
-Required connection values are `SF_ACCOUNT`, `SF_USERNAME`, `SF_AUTHENTICATOR`, and `SF_WAREHOUSE`. Set only the credential field(s) required by the approved authenticator. `SF_ROLE` is optional and should only be supplied if your admin specifies it. The query fully qualifies the `BIZ.DBT` and `BIZ.DBT_STG` tables, so it does not assume a default database or schema.
+Open PowerShell in the project folder and run:
 
-Snowflake API endpoints remain available, but the dashboard no longer displays a separate RTK tagged towers table.
+```powershell
+npm.cmd install
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+npm.cmd start
+```
 
-## Local RTK dashboard
+In `.env`, enter the Snowflake settings provided by your administrator, save the file, and start the server. If you edit `.env` while the server is running, stop it with **Ctrl+C** and run `npm.cmd start` again.
 
-The site directory contains Walmart locations only. Site IDs use the format **Walmart - number (city)**. It includes one row per tower, with ZIP IDs grouped under their associated dock IDs. The **Tower Position** control sits beside **RTK Status** and uses the same menu style; position and RTK status changes are saved locally. ZIPRTK units set to Down or In progress flag the site.
+Open [http://localhost:3000](http://localhost:3000) on the same computer. To stop the website, return to the PowerShell window and press **Ctrl+C**.
 
-## API
+## Run on macOS or Linux
 
-- `GET /api/sites` returns the local site records.
-- `PATCH /api/sites/:id` updates unit statuses for an existing site.
-- `GET /api/rtk-towers` returns live Snowflake rows, or the saved snapshot if the live query fails.
-- `GET /api/rtk-towers/snapshot` returns the saved tower snapshot.
+From a terminal in the project folder:
 
-The server binds to `127.0.0.1` by default. No Snowflake connection was tested until valid approved settings are configured.
+```sh
+npm install
+test -f .env || cp .env.example .env
+nano .env
+npm start
+```
+
+Open [http://localhost:3000](http://localhost:3000) on the same computer. Stop the server with **Ctrl+C**.
+
+## Snowflake setup
+
+Copy `.env.example` to `.env` and set the connection values approved for your Snowflake user:
+
+| Variable | Purpose |
+| --- | --- |
+| `SF_ACCOUNT` | Snowflake account identifier, commonly `organization-account` |
+| `SF_USERNAME` | Your Snowflake login name, exactly as shown in Snowflake |
+| `SF_AUTHENTICATOR` | The authentication method approved for your account, such as `EXTERNALBROWSER` |
+| `SF_WAREHOUSE` | Warehouse with permission to run the dashboard query |
+| `SF_ROLE` | Optional role, if your administrator specifies one |
+
+Set only the credential fields needed by your approved authenticator. For browser SSO, the dashboard may show a **Sign in to Snowflake** link while it loads live data. Click it and finish signing in as the same user configured in `SF_USERNAME`. A username mismatch or unfinished browser sign-in prevents the live query from loading.
+
+The live dashboard query reads:
+
+- `BIZ.DBT_STG.STG_ZERP__CLOCKWORK_BOARD_ASSET_CACHE`
+- `BIZ.DBT.P2_BAY_LOCATIONS`
+- `BIZ.DBT.FCT_P2_SITE_CAPACITY`
+
+Ask your Snowflake administrator for access to these tables, the warehouse, and the required role. The query filters to Walmart site paths, includes towers with Polaris RTK or ZIP RTK tags, uses active tower/dock assignments, and selects the latest ZIP per dock.
+
+**Keep credentials private.** `.env` is ignored by Git. Do not put passwords, tokens, or private-key contents in `.env.example`, source code, screenshots, or browser code. Share `.env.example`, not `.env`, when setting up another checkout; each user should create their own `.env`.
+
+## Data and dashboard behavior
+
+- The live Snowflake query supplies Walmart site names, tower IDs, RTK tags, dock IDs, ZIP IDs, and ZIP last-seen timestamps.
+- Existing local site records provide matching site details and any saved RTK status, tower position, IP, or lock code.
+- RTK status and tower position changes are saved locally. Unmatched live towers save those values in `data/live-tower-overrides.json`.
+- Lock codes are masked behind the reveal button. A blank lock-code field displays **Not recorded** when revealed.
+- The server listens on `127.0.0.1` by default. The site is intended for use on the computer running the server; it is not exposed to the local network by default.
+
+## API endpoints
+
+- `GET /api/sites`: local site records and saved site details
+- `PATCH /api/sites/:id`: update status or tower position for a saved site
+- `GET /api/live-tower-overrides`: saved overrides for live towers without a local site record
+- `PATCH /api/live-tower-overrides/:towerId`: save RTK status or tower position for an unmatched live tower
+- `GET /api/rtk-dock-zips`: run the current live Snowflake tower/dock/ZIP query
+- `GET /api/rtk-towers`: run the separate Snowflake RTK tower query; uses the saved snapshot if the live query fails
+- `GET /api/rtk-towers/snapshot`: read the saved RTK tower snapshot
+- `GET /api/snowflake-login`: provide the temporary browser sign-in link during SSO
+
+## Troubleshooting
+
+- **`npm` is blocked in PowerShell:** use `npm.cmd` as shown above.
+- **Port 3000 is already in use:** stop the other server with **Ctrl+C**, then start this one again.
+- **Snowflake says the signed-in user differs:** sign out of the browser session and sign in with the exact login configured in `SF_USERNAME`.
+- **The Snowflake sign-in times out:** reload the dashboard and click **Sign in to Snowflake** while the query is starting.
+- **Snowflake access or query errors:** confirm the account identifier, username, authenticator, warehouse, role, and table permissions in `.env` with your administrator. Restart the server after editing `.env`.
+- **The page looks unchanged after an update:** hard-refresh the browser with **Ctrl+F5** on Windows or **Cmd+Shift+R** on macOS.
+
+## Slack raised-tower notifications
+
+To send a Slack message after a tower changes from Lowered to Raised:
+
+1. Create a Slack app in the workspace and enable an Incoming Webhook.
+2. Add a webhook for the channel that should receive the messages and install/authorize the app.
+3. Copy the webhook URL into .env as SLACK_WEBHOOK_URL=.... Keep it private; do not commit it or put it in browser code.
+4. Restart the dashboard server.
+
+The server checks Snowflake once per minute. It records each tower's last observed position in the ignored file data/tower-raised-alert-state.json, so a server restart will not reset a pending 30-minute timer. It sends one message per Lowered-to-Raised transition, after the tower has remained Raised for 30 minutes; if the tower becomes Lowered again first, the pending message is canceled. Towers already Raised when the monitor first starts are treated as the initial baseline and do not trigger an alert. Snowflake must be configured and the server must stay running for monitoring and Slack delivery to work.

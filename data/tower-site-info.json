@@ -29,7 +29,6 @@
   "p2-tower-279": { "siteName": "US/DFW/Princeton/Walmart-7178", "tags": ["#2 zip rtk station"] },
   "p2-tower-312": { "siteName": "US/DFW/Denton/Walmart-4627", "tags": ["#2 zip rtk station"] },
   "p2-tower-318": { "siteName": "US/DFW/Denton/Walmart-4627", "tags": ["polaris rtk station", "zip rtk station"] },
-  "p2-tower-56": { "siteName": "US/DFW/Mesquite/Walmart-0789", "tags": ["polaris rtk station", "zip rtk station"] },
   "p2-tower-73": { "siteName": "US/DFW/Waxahachie/Walmart-0260", "tags": ["polaris rtk station", "zip rtk station"] },
   "p2-tower-78": { "siteName": "US/DFW/Waxahachie/Walmart-0260", "tags": ["#2 zip rtk station"] },
   "p2-tower-82": { "siteName": "US/DFW/Greenville/Walmart-0427", "tags": ["#2 zip rtk station"] },

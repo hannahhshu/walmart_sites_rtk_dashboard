@@ -31,7 +31,6 @@
     { "TOWER_ID": "p2-tower-257", "SITE": "US/DFW/McKinney/Walmart-0206", "TOWER_STATUS": "IN_OPERATIONS", "TAGS": ["polaris rtk station", "zip rtk station"] },
     { "TOWER_ID": "p2-tower-330", "SITE": "US/DFW/Mesquite/Mesquite - 223 US-80", "TOWER_STATUS": "IN_OPERATIONS", "TAGS": ["zip rtk station"] },
     { "TOWER_ID": "p2-tower-331", "SITE": "US/DFW/Mesquite/Mesquite - 223 US-80", "TOWER_STATUS": "IN_OPERATIONS", "TAGS": ["polaris rtk station"] },
-    { "TOWER_ID": "p2-tower-56", "SITE": "US/DFW/Mesquite/Walmart-0789", "TOWER_STATUS": "IN_OPERATIONS", "TAGS": ["polaris rtk station", "zip rtk station"] },
     { "TOWER_ID": "p2-tower-275", "SITE": "US/DFW/Princeton/Walmart-7178", "TOWER_STATUS": "IN_OPERATIONS", "TAGS": ["polaris rtk station", "zip rtk station"] },
     { "TOWER_ID": "p2-tower-279", "SITE": "US/DFW/Princeton/Walmart-7178", "TOWER_STATUS": "SCHEDULED_MAINTENANCE", "TAGS": ["#2 zip rtk station"] },
     { "TOWER_ID": "p2-tower-229", "SITE": "US/DFW/Red Oak/Walmart-3433", "TOWER_STATUS": "SCHEDULED_MAINTENANCE", "TAGS": ["#2 zip rtk station"] },
