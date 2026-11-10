@@ -133,11 +133,12 @@ test('each current group member releases once into the original thread with audi
   for(const email of ['hannah.shu@flyzipline.com','justin.barlage@flyzipline.com','tom.pooler@flyzipline.com','vicente.ibarra@flyzipline.com','pavani.tenneti@flyzipline.com']){
    h.signInAs(email);const {parentTs}=await(await h.post(request())).json();const before=h.calls.length;
    const results=await Promise.all([h.confirm(confirmationRequest(parentTs)),h.confirm(confirmationRequest(parentTs))]);
-   assert.ok(results.some(response=>response.status===200));assert.equal(h.calls.length,before+1);
-   assert.equal(h.calls.at(-1).payload.thread_ts,parentTs);assert.equal(h.calls.at(-1).payload.blocks[0].text.type,'plain_text');
+   assert.ok(results.some(response=>response.status===200));assert.equal(h.calls.length,before+2);
+   const code=h.calls.slice(before).find(c=>c.method==='chat.postMessage');assert.equal(code.payload.thread_ts,parentTs);assert.equal(code.payload.blocks[0].text.type,'plain_text');
+   const update=h.calls.at(-1);assert.equal(update.method,'chat.update');assert.equal(update.payload.ts,parentTs);assert.equal(update.payload.blocks.some(b=>b.type==='actions'),false);assert.match(update.payload.text,/NTRIP disabled — confirmed/);assert.match(update.payload.text,/Requested by: <@/);assert.ok(!JSON.stringify(update).includes('fixture-lock'));
    const approval=h.db.prepare('SELECT * FROM tower_ntrip_approvals WHERE parent_ts=?').get(parentTs);
    assert.equal(approval.status,'sent');assert.equal(approval.confirmed_by,email);assert.equal(approval.confirmed_at,h.now());
-   assert.equal((await h.confirm(confirmationRequest(parentTs))).status,200);assert.equal(h.calls.length,before+1);
+   assert.equal((await h.confirm(confirmationRequest(parentTs))).status,200);assert.equal(h.calls.length,before+3);assert.equal(h.calls.slice(before).filter(c=>c.method==='chat.postMessage').length,1);
    const job=h.db.prepare('SELECT * FROM slack_lock_code_messages WHERE parent_ts=?').get(parentTs);assert.equal(job.expires_at-h.now(),3*60*60_000);
   }
  }finally{h.db.close()}
@@ -157,7 +158,7 @@ test('expired approvals and uncertain Slack deliveries cannot be replayed',async
 test('test-channel routing posts requests and code only in the test channel and disables the original webhook fallback',async()=>{
  const h=harness('C0CF79RJJCD');try{
   h.code();h.healthy();const result=await(await h.postThenConfirm(request())).json();assert.equal(result.codeSent,true);
-  assert.equal(h.calls.length,2);assert.ok(h.calls.every(c=>c.payload.channel==='C0CF79RJJCD'));
+  assert.equal(h.calls.length,3);assert.ok(h.calls.every(c=>c.payload.channel==='C0CF79RJJCD'));
   h.fail('invalid_auth');const before=h.calls.length;assert.equal((await h.post(request())).status,502);
   assert.equal(h.calls.length,before+1);assert.equal(h.calls.at(-1).method,'chat.postMessage');
  }finally{h.db.close()}
@@ -219,6 +220,7 @@ function harness(channel = 'C0C4DH5MTHB') {
       if(failure==='invalid_auth' && method==='chat.postMessage')return Response.json({ok:false,error:'invalid_auth'});
       if(failure==='missing-parent' && method==='chat.delete')return Response.json({ok:false,error:'message_not_found'});if(method===failure)return Response.json({ok:false,error:'ratelimited'});
       if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
+      if(method==='chat.update')return Response.json({ok:true,channel:payload.channel,ts:payload.ts});
       return Response.json({ok:true,channel:payload.channel,ts:'1700000000.'+String(++serial).padStart(6,'0')});
     },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
   modules.dashboardAccess=load('../lib/dashboard-access.ts');modules.requesters=load('../lib/slack-requesters.ts');modules.access=load('../lib/ntrip-access.ts');modules.editors=load('../lib/dashboard-editors.ts');modules.slack=load('../lib/slack-lock-codes.ts');modules.eligibility=load('../lib/lowering-eligibility.ts');const route=load('../app/api/tower-lowering-requests/route.ts');const confirmations=load('../app/api/ntrip-confirmations/route.ts');const cancellation=load('../app/api/tower-lowering-requests/cancel/route.ts');const surveyClaims=load('../app/api/survey-claims/route.ts');const surveyTest=load('../app/api/survey-claims/test/route.ts');
@@ -344,7 +346,7 @@ test('anonymous, cross-origin, malformed and client-supplied code requests never
  const h=harness();try{assert.equal((await h.postThenConfirm(request(body,'https://elsewhere.test'))).status,403);for(const input of [null,[],{...body,towerId:'bad'},{...body,siteName:'Anna'},{...body,requester:'fake'},{...body,lockCode:'injected'}])assert.equal((await h.postThenConfirm(request(input))).status,400);h.anonymous();assert.equal((await h.postThenConfirm(request())).status,401);assert.equal(h.calls.length,0);}finally{h.db.close()}
 });
 test('viewer request creates a bot parent and code reply in that same thread; code stays out of browser and queue',async()=>{
- const h=harness();try{h.code();h.healthy();const response=await h.postThenConfirm(request());assert.equal(response.status,200);const result=await response.json();assert.equal(result.codeSent,true);assert.ok(!JSON.stringify(result).includes('fixture-lock'));assert.equal(h.calls.length,2);const [parent,reply]=h.calls;assert.ok(parent.payload.text.startsWith('Tower lowering request\n\n'));assert.ok(!parent.payload.text.includes('THIS IS A TEST'));assert.ok(!parent.payload.text.includes('Replying in Slack'));assert.ok(!reply.payload.text.includes('THIS IS A TEST'));assert.match(parent.payload.text,/Requested by: <@U0BUG9BS6Q3>/);assert.ok(!parent.payload.text.includes('fixture-lock'));assert.equal(reply.payload.thread_ts,'1700000000.000001');assert.equal(reply.payload.reply_broadcast,false);assert.equal(reply.payload.blocks[0].text.type,'plain_text');assert.match(reply.payload.text,/fixture-lock/);const job=h.db.prepare('SELECT * FROM slack_lock_code_messages').get();assert.equal(job.parent_ts,reply.payload.thread_ts);assert.equal(job.code_message_ts,'1700000000.000002');assert.equal(job.expires_at-job.created_at,3*60*60_000);assert.ok(!JSON.stringify(job).includes('fixture-lock'));}finally{h.db.close()}
+ const h=harness();try{h.code();h.healthy();const response=await h.postThenConfirm(request());assert.equal(response.status,200);const result=await response.json();assert.equal(result.codeSent,true);assert.ok(!JSON.stringify(result).includes('fixture-lock'));assert.equal(h.calls.length,3);const [parent,reply]=h.calls;assert.ok(parent.payload.text.startsWith('Tower lowering request\n\n'));assert.ok(!parent.payload.text.includes('THIS IS A TEST'));assert.ok(!parent.payload.text.includes('Replying in Slack'));assert.ok(!reply.payload.text.includes('THIS IS A TEST'));assert.match(parent.payload.text,/Requested by: <@U0BUG9BS6Q3>/);assert.ok(!parent.payload.text.includes('fixture-lock'));assert.equal(reply.payload.thread_ts,'1700000000.000001');assert.equal(reply.payload.reply_broadcast,false);assert.equal(reply.payload.blocks[0].text.type,'plain_text');assert.match(reply.payload.text,/fixture-lock/);const job=h.db.prepare('SELECT * FROM slack_lock_code_messages').get();assert.equal(job.parent_ts,reply.payload.thread_ts);assert.equal(job.code_message_ts,'1700000000.000002');assert.equal(job.expires_at-job.created_at,3*60*60_000);assert.ok(!JSON.stringify(job).includes('fixture-lock'));}finally{h.db.close()}
 });
 test('missing code sends a helpful thread reply instead of an invented code',async()=>{
  const h=harness();try{h.healthy();const result=await(await h.postThenConfirm(request())).json();assert.equal(result.codeSent,false);assert.match(h.calls[1].payload.text,/No lock code is saved/);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);}finally{h.db.close()}
@@ -407,10 +409,10 @@ test('monitor threads the lowered notice under the latest request, sends it once
   h.code();h.healthy();await h.postThenConfirm(request());h.advance(10);await h.postThenConfirm(request());h.advance(1000);
   const observation=(lowered)=>({tower:body.towerId,site:'US/DFW/Anna/Walmart-6963',lowered,at:h.now()});
   const lowered=observation(true);let result=await h.checkTowerAlerts([lowered]);
-  assert.equal(result.loweredSent.length,1);assert.equal(h.calls.length,5);
-  assert.equal(h.calls[4].payload.thread_ts,'1700000000.000003');assert.equal(h.calls[4].payload.reply_broadcast,false);
-  assert.match(h.calls[4].payload.text,/reported lowered/);assert.ok(!h.calls[4].payload.text.includes('fixture-lock'));
-  await h.checkTowerAlerts([lowered]);assert.equal(h.calls.length,5);
+  assert.equal(result.loweredSent.length,1);assert.equal(h.calls.length,7);
+  assert.equal(h.calls[6].payload.thread_ts,'1700000000.000003');assert.equal(h.calls[6].payload.reply_broadcast,false);
+  assert.match(h.calls[6].payload.text,/reported lowered/);assert.ok(!h.calls[6].payload.text.includes('fixture-lock'));
+  await h.checkTowerAlerts([lowered]);assert.equal(h.calls.length,7);
   h.advance(1000);await h.checkTowerAlerts([observation(false)]);
   h.advance(31*60_000);result=await h.checkTowerAlerts([observation(false)]);
   assert.equal(result.sent.length,1);assert.match(h.calls.at(-1).payload.text,/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);assert.doesNotMatch(h.calls.at(-1).payload.text,/<@[UW][A-Z0-9]+>/);
@@ -673,4 +675,29 @@ test('survey claiming is restricted to current Resurveyors even for editors and 
   h.members(['U0BUG9BS6Q3']);info=await(await h.readClaim(req)).json();assert.equal(info.canClaim,true);h.members([]);assert.equal((await h.claim(surveyRequest(row.id))).status,403);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,null);
   const count=h.calls.length;await assert.rejects(h.claimSurvey(row.id,{userId:'id:editor',email:'hannah.shu@flyzipline.com',displayName:'Editor',slackId:'U0BUG9BS6Q3'}));assert.equal(h.calls.length,count);
  }finally{h.db.close()}
+});
+
+
+test('failed confirmed-parent update preserves sent state and retries without another code or expiry reset',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();h.fail('chat.update');
+  let response=await h.confirm(confirmationRequest(parentTs));assert.equal(response.status,200);let result=await response.json();assert.equal(result.codeSent,true);assert.match(result.warning,/buttons could not be removed/);
+  assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals').get().status,'sent');
+  const expiry=h.db.prepare('SELECT expires_at FROM slack_lock_code_messages').get().expires_at;
+  h.fail('');h.advance(25*60*60_000);response=await h.confirm(confirmationRequest(parentTs));result=await response.json();assert.equal(result.alreadySent,true);assert.equal(result.warning,undefined);
+  assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs).length,1);
+  assert.equal(h.db.prepare('SELECT expires_at FROM slack_lock_code_messages').get().expires_at,expiry);
+  assert.equal(h.calls.at(-1).method,'chat.update');assert.equal(h.calls.at(-1).payload.ts,parentTs);assert.equal(h.calls.at(-1).payload.blocks.some(b=>b.type==='actions'),false);
+ }finally{h.db.close()}
+});
+
+test('withheld or uncertain code delivery never removes pending Slack request actions',async()=>{
+ for(const failure of ['missing-code','stale-cleanup','chat.postMessage']){
+  const h=harness();try{
+   if(failure!=='missing-code')h.code();if(failure!=='stale-cleanup')h.healthy();
+   const {parentTs}=await(await h.post(request())).json();if(failure==='chat.postMessage')h.fail(failure);
+   const result=await(await h.confirm(confirmationRequest(parentTs))).json();assert.equal(result.codeSent,false);assert.equal(h.calls.filter(c=>c.method==='chat.update').length,0);
+   assert.notEqual(h.db.prepare('SELECT status FROM tower_ntrip_approvals').get().status,'sent');
+  }finally{h.db.close()}
+ }
 });

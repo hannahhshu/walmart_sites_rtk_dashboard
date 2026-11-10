@@ -1,7 +1,7 @@
 {
-  "capturedOn": "2026-11-06",
-  "publishedVersion": 81,
-  "sourceCommit": "2fb7d28b0232229baf364acbcda3da61de5fb128",
+  "capturedOn": "2026-11-10",
+  "publishedVersion": 82,
+  "sourceCommit": "ec1edbafedabe9d30288ec9f57565080cc06e411",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -386,7 +386,7 @@
     },
     {
       "path": "docs/ntrip-group-access.md",
-      "sha256": "d47537e158dc22314874739ea29535fd8238de1fc80799184aee9d9a405a813a"
+      "sha256": "0841602bd48c4dc41763911f9f64997e2ab7e92fb645bcf09cdb47ac667d46bf"
     },
     {
       "path": "docs/slack-lock-code-cleanup.md",
@@ -586,7 +586,7 @@
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "3965d62fbcb363eba3c789c574d35ca47f2f0a5da9eaeb45308613374378414a"
+      "sha256": "96c234c4587049569b45c260fa2b81d25cf59e11829423e2c938cf81d3b7eca5"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -726,7 +726,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "99485db9c81c92dcacf1137531e51f0c541b317721856b024088e3fca4659361"
+      "sha256": "43925e3b7a437334b81fafffe3ba4f77cad8ed2be91406ec34231bd8c371a118"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",

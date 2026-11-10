@@ -21,3 +21,7 @@ lib/dashboard-editors.ts retains existing baseline/individual grants and additio
 The usergroups:read request was submitted to Zipline Slack admins. Group-based access remains unavailable until approval and reinstall complete; current baseline/individual editors keep their existing editing rights.
 
 Both workflow buttons are group-only: Confirm NTRIP disabled and I’ll do this survey. Both server-side paths verify current membership before accepting the action, regardless of other editor rights or stale/copied links.
+
+## Confirmed Slack request controls
+
+After successful NTRIP confirmation and saved lock-code delivery, the bot updates the exact original request with a confirmed status and removes both Confirm NTRIP disabled and Cancel request. It retains the tower, location and requester mention; thread replies, cleanup expiry and monitor state remain intact. Uncertain/withheld code release does not mark the Slack parent complete. A failed parent update returns a warning while preserving sent state; an authorized repeat confirmation retries only the idempotent parent update, never the code release. Existing sent requests are updated when an authorized confirmation is retried; publication alone does not bulk-edit historical messages.

@@ -50,3 +50,7 @@ Version 81: all 84 tests passed, including group-derived editing, editor-managem
 Zipline approved usergroups:read, and the user authorized the final Allow step accepting the app privacy agreement/terms. RTK Survery was reinstalled with #walmart-rtk-survey-alerts selected. The live read-only NTRIP endpoint returned canConfirm=true and accessError=null. The live saved test-survey endpoint returned isResurveyor=true and accessError=null; its existing claim remained unchanged. These checks confirm that the installed bot, not only the configured scope list, can now verify membership. Earlier missing_scope/pending-install notes are historical and resolved.
 
 The v81 rules are active: current @rtk-resurveyors members receive dashboard editing and are the only people authorized for NTRIP confirmation and survey claiming. Original/individual editor grants and access-manager rights stay separate. Both read-only runtime health checks had no errors; cleanup was healthy and automatic requester matching remained available. No real NTRIP approval, lock-code release, survey claim, or new Slack message was made for activation verification.
+
+## Version 82 verification (November 10, 2026)
+
+All 60 request-workflow tests passed, including confirmed-parent action removal, update-failure recovery without duplicate code or expiry reset, and unchanged pending controls for withheld/uncertain delivery. TypeScript noEmit and the supported production build passed. No live NTRIP approvals, code releases or operational Slack tests were performed.

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { canConfirmNtrip, assertCanConfirmNtrip, ntripAccessStatus } from "./ntrip-access";
 import { hasDashboardEditAccess } from "./dashboard-editors";
+import { resolveRequesterSlackId } from "./slack-requesters";
 
 // Normal delivery restored; keep both channels for historical cleanup/cancellation.
 const ORIGINAL_CHANNEL = "C0C4DH5MTHB";
@@ -144,16 +145,34 @@ export async function cancelLoweringRequest(parentTs: string, actorEmail: string
   }
 }
 
+type ConfirmedRequest = {tower_id:string; site_name:string; requester:string; requester_email:string|null};
+
+async function updateConfirmedNtripRequest(parentTs:string, approval:ConfirmedRequest) {
+  try {
+    const escape = (value:string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const requesterId = approval.requester_email ? await resolveRequesterSlackId(approval.requester_email) : undefined;
+    const requester = requesterId ? `<@${requesterId}>` : escape(approval.requester);
+    const text = `Tower lowering request\n\nTower ${approval.tower_id} at ${escape(approval.site_name)}.\n\nRequested by: ${requester}\n\nNTRIP disabled — confirmed. Lock code posted in this thread.`;
+    // Replace the exact parent, including all blocks, so neither action remains.
+    // This update is safe to repeat and never reposts the code or changes timers.
+    await slack("chat.update", {channel:CHANNEL,ts:parentTs,text,
+      blocks:[{type:"section",text:{type:"mrkdwn",text}}]});
+    return {};
+  } catch {
+    return {warning:"NTRIP confirmation and code delivery are saved, but the Slack request buttons could not be removed. Retry the confirmation to update the message without sending another code."};
+  }
+}
+
 export async function confirmNtripDisabled(parentTs: string, actorEmail: string) {
   await assertCanConfirmNtrip(actorEmail);
   const db = database();
-  const approval = await db.prepare("SELECT tower_id, site_name, status, created_at FROM tower_ntrip_approvals WHERE parent_ts = ?")
-    .bind(parentTs).first<{tower_id: string; site_name: string; status: string; created_at: number}>();
+  const approval = await db.prepare("SELECT tower_id, site_name, requester, requester_email, status, created_at FROM tower_ntrip_approvals WHERE parent_ts = ?")
+    .bind(parentTs).first<ConfirmedRequest & {status: string; created_at: number}>();
   if (!approval) throw new Error("Lowering request was not found.");
   const thread = await db.prepare("SELECT channel_id FROM tower_lowering_threads WHERE parent_ts = ?")
     .bind(parentTs).first<{channel_id:string}>();
   if (thread?.channel_id !== CHANNEL) throw new Error("This request belongs to the previous Slack channel. Create a new request in the current channel.");
-  if (approval.status === "sent") return { sent: true, codeSent: true, alreadySent: true };
+  if (approval.status === "sent") return { sent: true, codeSent: true, alreadySent: true, ...await updateConfirmedNtripRequest(parentTs, approval) };
   if (Date.now() - approval.created_at > 24 * 60 * 60_000) throw new Error("This request has expired. Create a new lowering request.");
   const claimed = await db.prepare("UPDATE tower_ntrip_approvals SET status = 'sending', confirmed_by = ?, confirmed_at = ? WHERE parent_ts = ? AND status = 'pending'")
     .bind(actorEmail.trim().toLowerCase(), Date.now(), parentTs).run();
@@ -162,7 +181,7 @@ export async function confirmNtripDisabled(parentTs: string, actorEmail: string)
     const result = await releaseApprovedLockCode(approval.tower_id, approval.site_name, parentTs);
     await db.prepare("UPDATE tower_ntrip_approvals SET status = ? WHERE parent_ts = ?")
       .bind(result.codeSent ? "sent" : result.deliveryUncertain ? "uncertain" : "pending", parentTs).run();
-    return result;
+    return result.codeSent ? { ...result, ...await updateConfirmedNtripRequest(parentTs, approval) } : result;
   } catch (error) {
     await db.prepare("UPDATE tower_ntrip_approvals SET status = 'uncertain' WHERE parent_ts = ?").bind(parentTs).run();
     throw error;

@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 6, 2026**, at Sites version **81**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 10, 2026**, at Sites version **81**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -134,3 +134,7 @@ The user authorized usergroups:read installation. Slack required Zipline adminis
 Zipline approved usergroups:read, and the user authorized the final Allow step accepting the app privacy agreement/terms. RTK Survery was reinstalled with #walmart-rtk-survey-alerts selected. The live read-only NTRIP endpoint returned canConfirm=true and accessError=null. The live saved test-survey endpoint returned isResurveyor=true and accessError=null; its existing claim remained unchanged. These checks confirm that the installed bot, not only the configured scope list, can now verify membership. Earlier missing_scope/pending-install notes are historical and resolved.
 
 The v81 rules are active: current @rtk-resurveyors members receive dashboard editing and are the only people authorized for NTRIP confirmation and survey claiming. Original/individual editor grants and access-manager rights stay separate. Both read-only runtime health checks had no errors; cleanup was healthy and automatic requester matching remained available. No real NTRIP approval, lock-code release, survey claim, or new Slack message was made for activation verification.
+
+## Version 82: confirmed Slack request controls
+
+After saved NTRIP confirmation and successful code release, the bot replaces the original request with a confirmed status and removes both action buttons. The requester mention, tower/site, same thread and code-cleanup expiry are preserved. Failed message updates return a warning without undoing sent state; an authorized repeat confirmation only retries the parent update. Older confirmed parents are not bulk-edited by deployment.
