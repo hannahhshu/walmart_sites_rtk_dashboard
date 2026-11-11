@@ -3,7 +3,7 @@ import { connectorsForRequest } from "./connectors";
 import { connectorDiagnostics } from "./connector-context";
 import { TOWER_MONITOR_SQL } from "./tower-monitor-sql";
 import { requesterMentionStatus } from "./slack-requesters";
-import { sendTowerLoweredNotice, sendRaisedSurveyReminder, sendDueSurveyFollowups, surveyFollowupStatus } from "./slack-lock-codes";
+import { recordTowerLoweringCycle, sendRaisedSurveyReminder, sendDueSurveyFollowups, surveyFollowupStatus } from "./slack-lock-codes";
 
 import { decodeObservations, advanceTower, reminderDue, loweredNoticeDue, towerNotificationText, FRESH, type Observation, type Tower } from "./tower-observations";
 type State = { towers: Record<string, Tower>; checkedAt: number; lastError: string | null; lastQueryId?: string; source?: string };
@@ -102,12 +102,12 @@ export async function checkTowerAlerts(suppliedRows?: Observation[], queryId?: s
         if (kind === 'raised') {
           await sendRaisedSurveyReminder(id, t.site, t.raisedAt!, t.loweredNotifiedAt ?? null, text);
         } else {
-          await sendTowerLoweredNotice(id, t.pendingLoweredAt!, text);
+          await recordTowerLoweringCycle(id, t.pendingLoweredAt!);
         }
         if (kind === 'lowered') {
           t.loweredNotifiedAt = t.pendingLoweredAt;
           t.pendingLoweredAt = null;
-          loweredSent.push(id);
+          // Legacy state field records the processed lowering, not a Slack send.
         } else {
           t.notified = true;
           sent.push(id);

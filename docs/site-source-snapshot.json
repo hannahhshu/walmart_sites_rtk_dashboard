@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-10",
-  "publishedVersion": 82,
-  "sourceCommit": "ec1edbafedabe9d30288ec9f57565080cc06e411",
+  "publishedVersion": 83,
+  "sourceCommit": "bbed24e6f82240eed7f107dcd6335994c1f9366f",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -402,7 +402,7 @@
     },
     {
       "path": "docs/tower-cycle-threads.md",
-      "sha256": "ff78a08927bd925ce03c5a5c672ee58dc0f20dd5cd00e510bfdbc7344410d936"
+      "sha256": "8581ac630ff28718317d57cee3391406f71d32ac43570617df76119413a6d2b8"
     },
     {
       "path": "drizzle.config.ts",
@@ -586,7 +586,7 @@
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "96c234c4587049569b45c260fa2b81d25cf59e11829423e2c938cf81d3b7eca5"
+      "sha256": "cede558a5f01a4ae2371315bd37f85a44fd0df65adfa8a268a218297caa0913a"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -598,11 +598,11 @@
     },
     {
       "path": "lib/tower-monitor-sql.ts",
-      "sha256": "837a00ea289a0792dcf3131b775a5d13f727d9da9df9a41e7d714015b6cae68f"
+      "sha256": "03eacc90af163321f37a71d5b9e2a951bcea7c3f890f05a184e034591739d461"
     },
     {
       "path": "lib/tower-monitor.ts",
-      "sha256": "c97a9aa53b7d6cf23a14a423bcdf9b75241dabcc14acd76eef4b17c55b3e7d42"
+      "sha256": "c98226058b568d00ba88d889b119e694bf7aa8479ae85c0c41ff08df5dbf411e"
     },
     {
       "path": "lib/tower-observations.ts",
@@ -726,7 +726,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "43925e3b7a437334b81fafffe3ba4f77cad8ed2be91406ec34231bd8c371a118"
+      "sha256": "6824bffdd4f01cbf587a5b02e0d148601015fe658e0faaa6dfa3951b19256bbd"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",

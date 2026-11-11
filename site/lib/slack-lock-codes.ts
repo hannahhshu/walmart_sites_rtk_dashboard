@@ -250,6 +250,30 @@ export async function sendTowerLoweredNotice(towerId: string, loweredAt: number,
     .bind(parentTs, towerId, CHANNEL, Date.now(), loweredAt).run();
 }
 
+// Observe lowering without posting. The latest request is the cycle anchor until
+// it has a survey reminder; short conflicting dock transitions cannot split it.
+export async function recordTowerLoweringCycle(towerId:string, loweredAt:number) {
+  const db=database();
+  const thread=await db.prepare("SELECT t.parent_ts,t.channel_id,t.cancelled_at FROM tower_lowering_threads t JOIN tower_ntrip_approvals a ON a.parent_ts=t.parent_ts WHERE t.tower_id=? AND t.created_at<=? ORDER BY t.created_at DESC,t.parent_ts DESC LIMIT 1")
+    .bind(towerId,loweredAt).first<{parent_ts:string;channel_id:string;cancelled_at:number|null}>();
+  if(!thread || thread.cancelled_at!==null || thread.channel_id!==CHANNEL)return;
+  if(await db.prepare("SELECT id FROM tower_survey_followups WHERE parent_ts=? LIMIT 1").bind(thread.parent_ts).first())return;
+  await db.prepare("UPDATE tower_lowering_threads SET lowered_at=? WHERE parent_ts=?").bind(loweredAt,thread.parent_ts).run();
+}
+
+// Repair legacy standalone roots only when the preceding request has no prior survey.
+async function canonicalSurveyParent(towerId:string,parentTs:string,cycleId:string,remindedAt:number) {
+  const db=database();
+  if(await db.prepare("SELECT parent_ts FROM tower_ntrip_approvals WHERE parent_ts=?").bind(parentTs).first())return parentTs;
+  const root=await db.prepare("SELECT lowered_at,channel_id FROM tower_lowering_threads WHERE parent_ts=?").bind(parentTs).first<{lowered_at:number|null;channel_id:string}>();
+  if(!root?.lowered_at || root.channel_id!==CHANNEL)return parentTs;
+  const request=await db.prepare("SELECT t.parent_ts,t.channel_id,t.cancelled_at FROM tower_lowering_threads t JOIN tower_ntrip_approvals a ON a.parent_ts=t.parent_ts WHERE t.tower_id=? AND t.created_at<=? ORDER BY t.created_at DESC,t.parent_ts DESC LIMIT 1")
+    .bind(towerId,root.lowered_at).first<{parent_ts:string;channel_id:string;cancelled_at:number|null}>();
+  if(!request || request.cancelled_at!==null || request.channel_id!==CHANNEL)return parentTs;
+  if(await db.prepare("SELECT id FROM tower_survey_followups WHERE parent_ts=? AND id<>? AND reminded_at<=? LIMIT 1").bind(request.parent_ts,cycleId,remindedAt).first())return parentTs;
+  return request.parent_ts;
+}
+
 export async function sendRaisedSurveyReminder(towerId: string, siteName: string, raisedAt: number, loweredAt: number | null, text: string) {
   const db = database();
   const id = `${towerId}:${raisedAt}`;
@@ -258,7 +282,7 @@ export async function sendRaisedSurveyReminder(towerId: string, siteName: string
   const thread = await db.prepare("SELECT parent_ts, channel_id FROM tower_lowering_threads WHERE tower_id = ? AND lowered_at = ? AND lowered_at <= ? AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 1")
     .bind(towerId, loweredAt, raisedAt).first<{ parent_ts: string; channel_id: string }>();
   if (thread && !KNOWN_CHANNELS.has(thread.channel_id)) throw new Error("Invalid survey thread channel.");
-  const parentTs = thread?.channel_id === CHANNEL ? thread.parent_ts : undefined;
+  const parentTs = thread?.channel_id === CHANNEL ? await canonicalSurveyParent(towerId,thread.parent_ts,id,Date.now()) : undefined;
   // Includes request roots and unrequested lowered-alert roots. Older cycles
   // with no saved root retain a standalone reminder as their follow-up parent.
   const reminderTs = await post(text, parentTs, true, undefined, id);
@@ -270,12 +294,19 @@ export async function sendRaisedSurveyReminder(towerId: string, siteName: string
 // Called under the monitor's existing lease, independent of current tower position.
 export async function sendDueSurveyFollowups() {
   const db = database();
-  const rows = await db.prepare("SELECT id,tower_id,site_name,parent_ts,channel_id,claimed_slack_id FROM tower_survey_followups WHERE followup_ts IS NULL AND id NOT LIKE 'test-survey:%' AND due_at <= ? ORDER BY due_at LIMIT 50")
-    .bind(Date.now()).all<{ id: string; tower_id: string; site_name: string; parent_ts: string; channel_id:string; claimed_slack_id:string|null }>();
+  const rows = await db.prepare("SELECT id,tower_id,site_name,parent_ts,channel_id,claimed_slack_id,reminded_at FROM tower_survey_followups WHERE followup_ts IS NULL AND id NOT LIKE 'test-survey:%' AND due_at <= ? ORDER BY due_at LIMIT 50")
+    .bind(Date.now()).all<{ id: string; tower_id: string; site_name: string; parent_ts: string; channel_id:string; claimed_slack_id:string|null;reminded_at:number }>();
   let sent = 0;
   for (const row of rows.results) {
     if (!KNOWN_CHANNELS.has(row.channel_id)) throw new Error("Invalid follow-up channel.");
     const site = row.site_name.replace(/[<>&\r\n]/g, " ");
+    if(row.channel_id===CHANNEL) {
+      const canonical=await canonicalSurveyParent(row.tower_id,row.parent_ts,row.id,row.reminded_at);
+      if(canonical!==row.parent_ts) {
+        await db.prepare("UPDATE tower_survey_followups SET parent_ts=? WHERE id=? AND parent_ts=?").bind(canonical,row.id,row.parent_ts).run();
+        row.parent_ts=canonical;
+      }
+    }
     const recipient = RESURVEYORS;
     const ts = await post(`${recipient} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.channel_id === CHANNEL ? row.parent_ts : undefined, true);
     await db.prepare("UPDATE tower_survey_followups SET followup_ts = ? WHERE id = ?")
@@ -333,19 +364,20 @@ export async function cleanupExpiredLockCodes() {
 }
 
 // Survey volunteering is separate from NTRIP approval and Zerp assignment.
-type SurveyRow = {id:string; tower_id:string; site_name:string; parent_ts:string; reminder_ts:string; channel_id:string; reminder_text:string|null; claimed_by:string|null; claimed_name:string|null; claimed_slack_id:string|null; claimed_at:number|null; claim_notice_ts:string|null; claim_notice_state:string|null};
+type SurveyRow = {reminded_at:number;id:string; tower_id:string; site_name:string; parent_ts:string; reminder_ts:string; channel_id:string; reminder_text:string|null; claimed_by:string|null; claimed_name:string|null; claimed_slack_id:string|null; claimed_at:number|null; claim_notice_ts:string|null; claim_notice_state:string|null};
 function isSurveyTarget(row:SurveyRow) {
   return (row.id.startsWith("test-survey:") ? row.channel_id === TEST_CHANNEL : row.channel_id === CHANNEL) && /^\d+\.\d+$/.test(row.parent_ts) && /^\d+\.\d+$/.test(row.reminder_ts);
 }
-const SURVEY_COLUMNS = "id,tower_id,site_name,parent_ts,reminder_ts,channel_id,reminder_text,claimed_by,claimed_name,claimed_slack_id,claimed_at,claim_notice_ts,claim_notice_state";
+const SURVEY_COLUMNS = "reminded_at,id,tower_id,site_name,parent_ts,reminder_ts,channel_id,reminder_text,claimed_by,claimed_name,claimed_slack_id,claimed_at,claim_notice_ts,claim_notice_state";
 
 export async function getSurveyClaim(id:string, actorUserId:string) {
   const row = await database().prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>();
   if (!row || !isSurveyTarget(row)) throw new Error("This survey is unavailable in the current Slack channel.");
+  const parentTs=row.id.startsWith("test-survey:") ? row.parent_ts : await canonicalSurveyParent(row.tower_id,row.parent_ts,row.id,row.reminded_at);
   return {testOnly:row.id.startsWith("test-survey:"), id:row.id, towerId:row.tower_id, siteName:row.site_name, claimedName:row.claimed_name,
     claimedSlackId:row.claimed_slack_id, claimedAt:row.claimed_at, isMine:row.claimed_by === actorUserId,
     canClaim:!row.claimed_by, noticeState:row.claim_notice_state,
-    slackUrl:`https://flyzipline.enterprise.slack.com/archives/${row.channel_id}/p${row.parent_ts.replace('.', '')}`};
+    slackUrl:`https://flyzipline.enterprise.slack.com/archives/${row.channel_id}/p${parentTs.replace('.', '')}`};
 }
 
 async function updateSurveyClaimMessage(row:SurveyRow) {
@@ -382,6 +414,13 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
     return {claimed:true, alreadyClaimed:true, warning:"Your claim is saved, but Slack delivery is in progress or uncertain. Check the thread; do not post another claim."};
   }
   row = (await db.prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>())!;
+  if(!row.id.startsWith("test-survey:")) {
+    const canonical=await canonicalSurveyParent(row.tower_id,row.parent_ts,row.id,row.reminded_at);
+    if(canonical!==row.parent_ts) {
+      await db.prepare("UPDATE tower_survey_followups SET parent_ts=? WHERE id=? AND parent_ts=?").bind(canonical,row.id,row.parent_ts).run();
+      row.parent_ts=canonical;
+    }
+  }
   try {
     const site = row.site_name.replace(/[<>&\r\n]/g,' ');
     const notice = row.id.startsWith("test-survey:") ? `THIS IS A TEST — <@${row.claimed_slack_id}> has volunteered for this synthetic survey. The claim and thread reply work; do not create a real work order or move a tower.` : `<@${row.claimed_slack_id}> has volunteered for the RTK survey of tower ${row.tower_id} at ${site}. MX shift leads, please create and assign the Zerp work order to them and share its link in this thread.`;

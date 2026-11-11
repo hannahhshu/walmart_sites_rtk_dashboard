@@ -54,3 +54,7 @@ The v81 rules are active: current @rtk-resurveyors members receive dashboard edi
 ## Version 82 verification (November 10, 2026)
 
 All 60 request-workflow tests passed, including confirmed-parent action removal, update-failure recovery without duplicate code or expiry reset, and unchanged pending controls for withheld/uncertain delivery. TypeScript noEmit and the supported production build passed. No live NTRIP approvals, code releases or operational Slack tests were performed.
+
+## Version 83 verification (November 10, 2026)
+
+All 88 source tests passed; the 62 affected request/notification tests passed after final volunteer-link routing. TypeScript, whitespace checks and supported build passed. Read-only Snowflake query 01c8540a-070e-92d7-0296-8301157efb73 returned 40 combined observations and one Kaufman 100 lowering followed by raising. Raw dock check 01c85409-070e-82d8-0296-8301157e9ce7 confirmed opposing staggered readings. No observations were submitted, live approvals made, codes released, monitor state reset or historical messages deleted for verification.

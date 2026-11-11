@@ -138,3 +138,7 @@ The v81 rules are active: current @rtk-resurveyors members receive dashboard edi
 ## Version 82: confirmed Slack request controls
 
 After saved NTRIP confirmation and successful code release, the bot replaces the original request with a confirmed status and removes both action buttons. The requester mention, tower/site, same thread and code-cleanup expiry are preserved. Failed message updates return a warning without undoing sent state; an authorized repeat confirmation only retries the parent update. Older confirmed parents are not bulk-edited by deployment.
+
+## Version 83: silent lowering and dock-state reconciliation
+
+Automatic lowered-position Slack messages are disabled; requests, NTRIP code release, resurvey reminders, volunteering and 24-hour follow-ups remain active. Lowering is tracked internally and binds the request/code thread. Unrequested lowering stays silent until a survey reminder is due. Each dock state is carried forward at tower event times; any fresh Lowered dock keeps the tower Lowered and Raised requires all assigned docks to be fresh/known. This fixes the Kaufman staggered-dock false-cycle split. Pending legacy standalone follow-ups and new volunteer notices resolve to their preceding request when it has no earlier survey cycle, preserving cancellation/channel boundaries. Already-posted historical messages are not moved or deleted.

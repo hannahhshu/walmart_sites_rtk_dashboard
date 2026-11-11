@@ -97,3 +97,7 @@ Database exports are not source artifacts. Preserve production state during depl
 | Table layout, dialogs, browser actions | `public/dashboard.html`, `public/app.js`, `public/styles.css` |
 | Fixed site computer names | `lib/rtk-computers.ts` |
 | Schema changes | `db/schema.ts`, new migration under `drizzle/` |
+
+## Version 83: silent lowering and dock-state reconciliation
+
+Automatic lowered-position Slack messages are disabled; requests, NTRIP code release, resurvey reminders, volunteering and 24-hour follow-ups remain active. Lowering is tracked internally and binds the request/code thread. Unrequested lowering stays silent until a survey reminder is due. Each dock state is carried forward at tower event times; any fresh Lowered dock keeps the tower Lowered and Raised requires all assigned docks to be fresh/known. This fixes the Kaufman staggered-dock false-cycle split. Pending legacy standalone follow-ups and new volunteer notices resolve to their preceding request when it has no earlier survey cycle, preserving cancellation/channel boundaries. Already-posted historical messages are not moved or deleted.

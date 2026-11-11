@@ -92,3 +92,7 @@ Uncertain claim delivery stays reserved and must not be automatically reposted. 
 ## Group-derived dashboard editing
 
 Current @rtk-resurveyors members have dashboard editing access in addition to both workflow buttons. They do not gain Add editor/access-management rights. Removal revokes group-only rights; separately granted editing stays intact. If Slack membership cannot be read, group-only editing and both workflow actions are blocked. Original/individual editors retain editing. The bot requires only group-read access, not editing access to the dashboard.
+
+## Version 83: silent lowering and dock-state reconciliation
+
+Automatic lowered-position Slack messages are disabled; requests, NTRIP code release, resurvey reminders, volunteering and 24-hour follow-ups remain active. Lowering is tracked internally and binds the request/code thread. Unrequested lowering stays silent until a survey reminder is due. Each dock state is carried forward at tower event times; any fresh Lowered dock keeps the tower Lowered and Raised requires all assigned docks to be fresh/known. This fixes the Kaufman staggered-dock false-cycle split. Pending legacy standalone follow-ups and new volunteer notices resolve to their preceding request when it has no earlier survey cycle, preserving cancellation/channel boundaries. Already-posted historical messages are not moved or deleted.
