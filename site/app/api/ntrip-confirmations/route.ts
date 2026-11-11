@@ -1,6 +1,6 @@
 import { getChatGPTUser } from "@/app/chatgpt-auth";
 import { ntripAccessStatus, assertCanConfirmNtrip } from "@/lib/ntrip-access";
-import { confirmNtripDisabled, pendingNtripApprovals } from "@/lib/slack-lock-codes";
+import { confirmNtripDisabled, pendingNtripApprovals, towerWorkflowStatus } from "@/lib/slack-lock-codes";
 
 export const dynamic = "force-dynamic";
 const json = (body: object, status = 200) => Response.json(body, {status, headers: {"Cache-Control": "private, no-store"}});
@@ -10,7 +10,7 @@ export async function GET() {
   if (!user) return json({error: "Sign in to the dashboard."}, 401);
   const access = await ntripAccessStatus(user.email);
   const canConfirm = access.allowed;
-  return json({canConfirm, accessError:access.error, requests: await pendingNtripApprovals(user.email!,canConfirm)});
+  return json({canConfirm, accessError:access.error, requests: await pendingNtripApprovals(user.email!,canConfirm), workflows: await towerWorkflowStatus()});
 }
 
 export async function POST(request: Request) {

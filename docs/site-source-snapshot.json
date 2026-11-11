@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-10",
-  "publishedVersion": 83,
-  "sourceCommit": "bbed24e6f82240eed7f107dcd6335994c1f9366f",
+  "publishedVersion": 84,
+  "sourceCommit": "12ecff1f2a01ca719ba0dc4a4c2a5be309dbb5fa",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -34,7 +34,7 @@
     },
     {
       "path": "app/api/ntrip-confirmations/route.ts",
-      "sha256": "7fed16273bd712dfcec614be84ccce1a5cf706bf369ee12a73c4d5dbca8a9f1d"
+      "sha256": "f753136e184f042dcea5cc02e6d1b10cae9870b973508a2b78719f51eab1e372"
     },
     {
       "path": "app/api/rtk-dock-zips/route.ts",
@@ -586,7 +586,7 @@
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "cede558a5f01a4ae2371315bd37f85a44fd0df65adfa8a268a218297caa0913a"
+      "sha256": "f220e449e52ac0bfdf92b35ee0ceacf653c7f931e945fc4c838fd533ceeffe30"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -630,7 +630,7 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "767bfef2b9c3d0efefb14892c06830fee9c516be7458f79f2d9ce1810bc9df83"
+      "sha256": "ff6a3553a1775c45bc7e6c963632c6c2bba1ce1d6376eb39107ab8b927436a8e"
     },
     {
       "path": "public/dashboard.html",
@@ -650,7 +650,7 @@
     },
     {
       "path": "public/styles.css",
-      "sha256": "cd583483ba7c40f3d6d6baa1045fb00929b83a7a84cba6b1c2064d4df22cc080"
+      "sha256": "0361294c1659a97e422b08ce1ea86d9980c0f679e3011eec899ab86e0daf2188"
     },
     {
       "path": "public/window.svg",
@@ -726,7 +726,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "6824bffdd4f01cbf587a5b02e0d148601015fe658e0faaa6dfa3951b19256bbd"
+      "sha256": "e96914440de79b3d2b57272c35ecee98b5152ae14bba14daba1a3ed35b1df08a"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",
@@ -755,6 +755,10 @@
     {
       "path": "vite.config.ts",
       "sha256": "6f6d890794fbe23f3e35cceb327f49d5977432a5aaf715e040a6408932da395b"
+    },
+    {
+      "path": "docs/workflow-status.md",
+      "sha256": "12c91a86f6f5d0cb95e693faa732dae1afdecd8c5cad4bdb3afcbb8b3486833a"
     }
   ],
   "documentationCorrections": [

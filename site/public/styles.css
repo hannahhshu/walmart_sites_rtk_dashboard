@@ -602,3 +602,13 @@ html[data-theme=dark] .table-wrap tbody tr.site-group-start td{border-top-color:
 .survey-linked-claim{margin:16px 20px;padding:20px;border:1px solid var(--brand);border-radius:10px;background:var(--surface);color:var(--ink)}
 .survey-linked-claim h2{margin-top:0;font-size:20px}
 .survey-linked-claim p{line-height:1.6}
+
+/* Read-only workflow summary; action authorization remains server-side. */
+.tower-workflow{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 10px;margin-bottom:12px;border:1px solid var(--border-color,#e5e2ef);border-radius:10px;background:var(--surface-color,#f8f7fc);max-width:240px;box-sizing:border-box;text-align:center}
+.workflow-heading{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#777086}
+.workflow-badge{display:inline-flex;justify-content:center;padding:5px 9px;border-radius:7px;font-size:12px;line-height:1.4;font-weight:650}
+.workflow-waiting{background:#fff1d6;color:#775016}.workflow-confirmed{background:#e0f3eb;color:#185e45}.workflow-assigned{background:#eee7ff;color:#57349a}.workflow-attention{background:#fce5e5;color:#9b3333}
+.workflow-detail,.workflow-time{font-size:11px;line-height:1.5;color:#706b7d}.workflow-time{font-size:10px}
+.workflow-volunteer,.workflow-survey-link{font-size:11px;font-weight:600;color:#6746bd;text-decoration:none}.workflow-survey-link{padding:6px 9px;border:1px solid #cfc1f5;border-radius:7px}.workflow-thread{font-size:11px!important;margin-top:2px!important}
+.tower-workflow-empty{background:transparent;padding:8px}.tower-workflow-empty .muted-text{font-size:11px}
+html[data-theme=dark] .tower-workflow{background:#24212c;border-color:#41394e}html[data-theme=dark] .workflow-heading,html[data-theme=dark] .workflow-detail,html[data-theme=dark] .workflow-time{color:#bdb5cc}html[data-theme=dark] .workflow-volunteer,html[data-theme=dark] .workflow-survey-link{color:#c4afff}

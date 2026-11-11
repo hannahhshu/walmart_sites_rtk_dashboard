@@ -680,3 +680,42 @@ test('legacy standalone resurvey followup returns to its preceding request witho
   const before=h.calls.length;h.advance(4000);assert.equal(await h.sendDueSurveyFollowups(),1);assert.equal(h.calls.length,before+1);assert.equal(h.calls.at(-1).payload.thread_ts,parentTs);assert.equal(h.db.prepare('SELECT parent_ts FROM tower_survey_followups').get().parent_ts,parentTs);
  }finally{h.db.close()}
 });
+
+
+test('NTRIP code reply and persistent parent attribute the verified confirmer, and retry never changes the actor',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();h.signInAs('gio.baena@flyzipline.com');await h.confirm(confirmationRequest(parentTs));
+  const code=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.equal(code.payload.blocks[0].text.type,'plain_text');assert.match(code.payload.blocks[1].text.text,/<@U0AS8CQSE02> confirmed NTRIP is disabled/);assert.equal(code.payload.mrkdwn,false);
+  assert.match(h.calls.at(-1).payload.text,/confirmed by <@U0AS8CQSE02>/);assert.ok(!JSON.stringify(h.calls.at(-1)).includes('fixture-lock'));
+  h.signInAs('hannah.shu@flyzipline.com');await h.confirm(confirmationRequest(parentTs));assert.match(h.calls.at(-1).payload.text,/confirmed by <@U0AS8CQSE02>/);assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs).length,1);
+ }finally{h.db.close()}
+});
+
+test('workflow projection is read-only, viewer-visible, excludes secrets and follows observed stages',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();let statuses=await h.towerWorkflowStatus();assert.equal(statuses[body.towerId].label,'Awaiting NTRIP confirmation');
+  const calls=h.calls.length;h.signInAs('viewer@flyzipline.com');let list=await(await h.list()).json();assert.equal(list.workflows[body.towerId].label,'Awaiting NTRIP confirmation');assert.equal(list.requests.length,0);assert.equal(h.calls.length,calls);assert.ok(!JSON.stringify(list).includes('fixture-lock'));
+  h.signInAs('hannah.shu@flyzipline.com');await h.confirm(confirmationRequest(parentTs));statuses=await h.towerWorkflowStatus();assert.equal(statuses[body.towerId].label,'NTRIP confirmed · code released');assert.match(statuses[body.towerId].detail,/hannah shu/);
+  h.advance(1000);await h.checkTowerAlerts([{tower:body.towerId,site:'US/DFW/Anna/Walmart-6963',lowered:true,at:h.now()}]);assert.match((await h.towerWorkflowStatus())[body.towerId].label,/observed lowered/);
+  h.advance(1000);await h.checkTowerAlerts([{tower:body.towerId,site:'US/DFW/Anna/Walmart-6963',lowered:false,at:h.now()}]);assert.equal((await h.towerWorkflowStatus())[body.towerId].label,'Raised · awaiting resurvey reminder');
+  h.advance(31*60_000);await h.checkTowerAlerts([{tower:body.towerId,site:'US/DFW/Anna/Walmart-6963',lowered:false,at:h.now()}]);statuses=await h.towerWorkflowStatus();assert.equal(statuses[body.towerId].label,'Needs resurvey');assert.equal(statuses[body.towerId].parentTs,parentTs);
+  await h.claim(surveyRequest(statuses[body.towerId].surveyId));statuses=await h.towerWorkflowStatus();assert.equal(statuses[body.towerId].label,'Survey claimed');assert.equal(statuses[body.towerId].volunteerSlackId,'U0BUG9BS6Q3');assert.ok(!JSON.stringify(statuses).includes('fixture-lock'));
+  const before=h.calls.length;await h.towerWorkflowStatus();assert.equal(h.calls.length,before);
+ }finally{h.db.close()}
+});
+
+test('workflow handles withheld codes, uncertainty, cancellation, new requests and excludes synthetic surveys',async()=>{
+ const h=harness();try{
+  let {parentTs}=await(await h.post(request())).json();h.healthy();await h.confirm(confirmationRequest(parentTs));assert.equal((await h.towerWorkflowStatus())[body.towerId].label,'NTRIP confirmed · code withheld');
+  h.db.prepare("UPDATE tower_ntrip_approvals SET status='uncertain' WHERE parent_ts=?").run(parentTs);assert.match((await h.towerWorkflowStatus())[body.towerId].label,/uncertain/);
+  h.advance(1000);({parentTs}=await(await h.post(request())).json());await h.cancel(cancellationRequest(parentTs));assert.equal((await h.towerWorkflowStatus())[body.towerId].label,'Request cancelled');
+  await h.createSurveyTest(testSurveyRequest());assert.equal((await h.towerWorkflowStatus())[body.towerId].label,'Request cancelled');
+  h.advance(1000);await h.post(request());assert.equal((await h.towerWorkflowStatus())[body.towerId].label,'Awaiting NTRIP confirmation');
+ }finally{h.db.close()}
+});
+
+test('workflow rendering escapes text, validates links and never invents survey completion',()=>{
+ const s=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');const fragment=s.slice(s.indexOf('function workflowStatus('),s.indexOf('\nfunction loweringControls('));
+ const ctx=vm.createContext({towerWorkflows:{tower:{label:'<img src=x onerror=alert(1)>',tone:'bad',detail:'<script>bad</script>',parentTs:'javascript:bad',volunteerSlackId:'bad',updatedAt:0}},workflowLoaded:true,canConfirmNtrip:true,escapeHtml:v=>String(v).replaceAll('<','&lt;').replaceAll('>','&gt;'),slackLogo:()=>''});vm.runInContext(fragment,ctx);
+ const html=ctx.workflowStatus({towerId:'tower'});assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img'));assert.ok(!html.includes('javascript:'));assert.match(html,/workflow-waiting/);assert.ok(!html.includes('complete'));
+});

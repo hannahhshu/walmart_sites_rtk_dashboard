@@ -56,6 +56,8 @@ let canEditDashboard = false;
 let canManageEditorAccess = false;
 let canConfirmNtrip = false;
 let ntripRequests = [];
+let towerWorkflows = {};
+let workflowLoaded = false;
 let ntripAccessError = null;
 const pendingNtripConfirmations = new Set();
 const pendingLoweringCancellations = new Set();
@@ -1010,9 +1012,13 @@ async function refreshNtripRequests() {
     canConfirmNtrip = result.canConfirm === true;
     ntripAccessError = result.accessError || null;
     ntripRequests = result.requests || [];
+    towerWorkflows = result.workflows || {};
+    workflowLoaded = true;
   } catch {
     canConfirmNtrip = false;
     ntripRequests = [];
+    towerWorkflows = {};
+    workflowLoaded = false;
   }
   renderLinkedNtripRequest();
 }
@@ -1028,9 +1034,10 @@ function renderLinkedNtripRequest() {
     document.querySelector('.topbar').after(panel);
   }
   const item = ntripRequests.find(value => value.id === id);
+  const completed = Object.entries(towerWorkflows).find(([, workflow]) => workflow.requestId === id);
   panel.innerHTML = item
     ? `<h2>Tower lowering request · ${escapeHtml(item.towerId)}</h2><p>${escapeHtml(item.siteName)}<br>Requested by ${escapeHtml(item.requester)}</p><div class="lowering-request-actions">${ntripRequestActions(item)}</div>${canConfirmNtrip && item.status === 'pending' ? '<p>Confirm only after NTRIP is disabled. The lock code will be sent into the original Slack thread.</p>' : ''}`
-    : '<h2>Tower lowering request</h2><p>This request is completed, cancelled, expired, or unavailable to your account.</p>';
+    : completed ? '<h2>Tower lowering request</h2>' + workflowStatus({towerId:completed[0]}) : '<h2>Tower lowering request</h2><p>This request is completed, cancelled, expired, or unavailable to your account.</p>';
   if(ntripAccessError)panel.innerHTML+='<p role="status">NTRIP authorization could not be verified: '+escapeHtml(ntripAccessError)+'. Code release is unavailable until Slack membership access is restored.</p>';
 }
 
@@ -1050,12 +1057,23 @@ function canRequestTowerLowering(site) {
     item.units?.length > 0 && item.units.every(unit => unit.status === 'Active' && !pendingUnits.has(unit.id)));
 }
 
+function workflowStatus(site) {
+  const item = typeof towerWorkflows === 'undefined' ? null : towerWorkflows[site.towerId];
+  if (!item) return '<div class="tower-workflow tower-workflow-empty"><span class="workflow-heading">Latest workflow</span><span class="muted-text">' + (typeof workflowLoaded !== 'undefined' && workflowLoaded ? 'No request or survey recorded' : 'Workflow status unavailable') + '</span></div>';
+  const tone = ['waiting','confirmed','assigned','attention'].includes(item.tone) ? item.tone : 'waiting';
+  const volunteer = /^[UW][A-Z0-9]{8,}$/.test(item.volunteerSlackId || '') ? '<a class="workflow-volunteer" href="https://app.slack.com/team/' + escapeHtml(item.volunteerSlackId) + '" target="_blank" rel="noopener noreferrer">View volunteer in Slack ↗</a>' : '';
+  const when = item.updatedAt ? new Date(item.updatedAt).toLocaleString('en-US', {timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}) : '';
+  const thread = /^\d+\.\d+$/.test(item.parentTs || '') ? '<a class="slack-request-link workflow-thread" href="https://flyzipline.enterprise.slack.com/archives/C0C4DH5MTHB/p' + escapeHtml(item.parentTs.replace('.','')) + '" target="_blank" rel="noopener noreferrer">' + slackLogo() + '<span>Open workflow thread</span></a>' : '';
+  const claim = item.surveyId && !item.volunteerSlackId && canConfirmNtrip ? '<a class="workflow-survey-link" href="https://walmart-dds-towers.zipline.chatgpt.site/?surveyClaim=' + encodeURIComponent(item.surveyId) + '" target="_top">I’ll do this survey</a>' : '';
+  return '<div class="tower-workflow"><span class="workflow-heading">Latest workflow</span><span class="workflow-badge workflow-' + tone + '">' + escapeHtml(item.label) + '</span>' + (item.detail ? '<small class="workflow-detail">' + escapeHtml(item.detail) + '</small>' : '') + volunteer + (when ? '<small class="workflow-time">' + escapeHtml(when) + '</small>' : '') + claim + thread + '</div>';
+}
+
 function loweringControls(site) {
   const approvals = ntripRequests.filter(item => item.towerId === site.towerId);
   const eligible = canRequestTowerLowering(site);
   const sending = pendingLoweringRequests.has(site.towerId);
   const requestButton = `<button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${!eligible || sending ? 'disabled' : ''}>${sending ? 'Sending…' : eligible ? 'Request Tower Lowering' : 'Cannot request lowering'}</button><span class="muted-text">${eligible ? 'Code held for NTRIP confirmation' : 'All RTK towers at this site must be Active.'}</span>`;
-  return `<div class="lowering-request-placeholder">${requestButton}${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a class="slack-request-link" href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View in Slack</span><span class="slack-link-arrow" aria-hidden="true">↗</span></a></div>`).join('')}</div>`;
+  return `<div class="lowering-request-placeholder">${workflowStatus(site)}${requestButton}${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a class="slack-request-link" href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View in Slack</span><span class="slack-link-arrow" aria-hidden="true">↗</span></a></div>`).join('')}</div>`;
 }
 
 function slackLogo() {
@@ -1123,9 +1141,9 @@ function askNtripConfirmation(item) {
 
 setInterval(async () => {
   if (document.hidden || refreshInProgress || pendingNtripConfirmations.size || pendingLoweringCancellations.size) return;
-  const previous = JSON.stringify([canConfirmNtrip, ntripRequests]);
+  const previous = JSON.stringify([canConfirmNtrip, ntripRequests, towerWorkflows]);
   await refreshNtripRequests();
-  if (JSON.stringify([canConfirmNtrip, ntripRequests]) !== previous) render();
+  if (JSON.stringify([canConfirmNtrip, ntripRequests, towerWorkflows]) !== previous) render();
 }, 30000);
 
 document.addEventListener('click', event => {
@@ -1326,7 +1344,7 @@ document.addEventListener('click', async event => {
   surveyClaimBusy=true;const button=document.getElementById('survey-claim-confirm');if(button){button.disabled=true;button.textContent='Saving…';}
   try {const result=await request('/api/survey-claims',{method:'POST',body:JSON.stringify({id:item.id,confirm:true})});showToast(result.warning || 'You volunteered for this survey. MX shift leads can assign the work order.',Boolean(result.warning));}
   catch(error){showToast(error.message,true);}
-  finally{surveyClaimBusy=false;await refreshLinkedSurvey();}
+  finally{surveyClaimBusy=false;await refreshLinkedSurvey();await refreshNtripRequests();render();}
 });
 void refreshLinkedSurvey();
 setInterval(()=>{if(!document.hidden)void refreshLinkedSurvey();},30000);

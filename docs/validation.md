@@ -58,3 +58,7 @@ All 60 request-workflow tests passed, including confirmed-parent action removal,
 ## Version 83 verification (November 10, 2026)
 
 All 88 source tests passed; the 62 affected request/notification tests passed after final volunteer-link routing. TypeScript, whitespace checks and supported build passed. Read-only Snowflake query 01c8540a-070e-92d7-0296-8301157efb73 returned 40 combined observations and one Kaufman 100 lowering followed by raising. Raw dock check 01c85409-070e-82d8-0296-8301157e9ce7 confirmed opposing staggered readings. No observations were submitted, live approvals made, codes released, monitor state reset or historical messages deleted for verification.
+
+## Version 84 verification (November 10, 2026)
+
+All 92 tests passed, including viewer-safe workflow projection, state transitions, secret exclusion, cancellation/uncertainty, synthetic survey exclusion, escaped rendering and verified confirmer identity retained across retries. TypeScript, JavaScript syntax, whitespace checks and supported build passed. A synthetic read-only UI preview was checked in light/dark themes, including needs-resurvey and volunteer states. No live Slack posts, real approvals, code releases, survey claims or D1 state changes were made for QA.

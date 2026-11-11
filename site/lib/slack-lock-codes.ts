@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { canConfirmNtrip, assertCanConfirmNtrip, ntripAccessStatus } from "./ntrip-access";
+import { canConfirmNtrip, ntripAccessStatus } from "./ntrip-access";
 import { hasDashboardEditAccess } from "./dashboard-editors";
 import { resolveRequesterSlackId } from "./slack-requesters";
 
@@ -36,11 +36,13 @@ async function slack(method: "chat.postMessage" | "chat.update" | "chat.delete" 
   return result;
 }
 
-async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL) {
+async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL, confirmationActorId?: string) {
   if (!KNOWN_CHANNELS.has(channelId)) throw new Error("Invalid Slack destination.");
+  if (confirmationActorId && !/^[UW][A-Z0-9]{8,}$/.test(confirmationActorId)) throw new Error("Invalid confirmation actor.");
+  const confirmation = confirmationActorId ? `<@${confirmationActorId}> confirmed NTRIP is disabled for this tower.` : undefined;
   const result = await slack("chat.postMessage", {
-    channel: channelId, text, mrkdwn: allowMentions, unfurl_links: false, unfurl_media: false,
-    blocks: [{ type: "section", text: allowMentions ? { type: "mrkdwn", text } : { type: "plain_text", text, emoji: false } },
+    channel: channelId, text: confirmation ? confirmation + "\n\n" + text : text, mrkdwn: allowMentions, unfurl_links: false, unfurl_media: false,
+    blocks: [{ type: "section", text: allowMentions ? { type: "mrkdwn", text } : { type: "plain_text", text, emoji: false } }, ...(confirmation ? [{type:"section",text:{type:"mrkdwn",text:confirmation}}] : []),
       ...(confirmationId ? [{type: "actions", elements: [
         {type: "button", text: {type: "plain_text", text: "Confirm NTRIP disabled"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
         {type: "button", text: {type: "plain_text", text: "Cancel request"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
@@ -145,14 +147,16 @@ export async function cancelLoweringRequest(parentTs: string, actorEmail: string
   }
 }
 
-type ConfirmedRequest = {tower_id:string; site_name:string; requester:string; requester_email:string|null};
+type ConfirmedRequest = {tower_id:string; site_name:string; requester:string; requester_email:string|null;confirmed_by:string|null};
 
 async function updateConfirmedNtripRequest(parentTs:string, approval:ConfirmedRequest) {
   try {
     const escape = (value:string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const requesterId = approval.requester_email ? await resolveRequesterSlackId(approval.requester_email) : undefined;
     const requester = requesterId ? `<@${requesterId}>` : escape(approval.requester);
-    const text = `Tower lowering request\n\nTower ${approval.tower_id} at ${escape(approval.site_name)}.\n\nRequested by: ${requester}\n\nNTRIP disabled — confirmed. Lock code posted in this thread.`;
+    const confirmerId = approval.confirmed_by ? await resolveRequesterSlackId(approval.confirmed_by) : undefined;
+    const confirmer = confirmerId ? `<@${confirmerId}>` : approval.confirmed_by ? escape(approval.confirmed_by) : "an authorized resurveyor";
+    const text = `Tower lowering request\n\nTower ${approval.tower_id} at ${escape(approval.site_name)}.\n\nRequested by: ${requester}\n\nNTRIP disabled — confirmed by ${confirmer}. Lock code posted in this thread.`;
     // Replace the exact parent, including all blocks, so neither action remains.
     // This update is safe to repeat and never reposts the code or changes timers.
     await slack("chat.update", {channel:CHANNEL,ts:parentTs,text,
@@ -164,9 +168,11 @@ async function updateConfirmedNtripRequest(parentTs:string, approval:ConfirmedRe
 }
 
 export async function confirmNtripDisabled(parentTs: string, actorEmail: string) {
-  await assertCanConfirmNtrip(actorEmail);
+  const access = await ntripAccessStatus(actorEmail);
+  if(access.error)throw new Error("NTRIP access could not be verified: "+access.error);
+  if(!access.allowed || !access.slackId)throw new Error("Only current @rtk-resurveyors members can confirm NTRIP is disabled.");
   const db = database();
-  const approval = await db.prepare("SELECT tower_id, site_name, requester, requester_email, status, created_at FROM tower_ntrip_approvals WHERE parent_ts = ?")
+  const approval = await db.prepare("SELECT tower_id, site_name, requester, requester_email, confirmed_by, status, created_at FROM tower_ntrip_approvals WHERE parent_ts = ?")
     .bind(parentTs).first<ConfirmedRequest & {status: string; created_at: number}>();
   if (!approval) throw new Error("Lowering request was not found.");
   const thread = await db.prepare("SELECT channel_id FROM tower_lowering_threads WHERE parent_ts = ?")
@@ -178,7 +184,8 @@ export async function confirmNtripDisabled(parentTs: string, actorEmail: string)
     .bind(actorEmail.trim().toLowerCase(), Date.now(), parentTs).run();
   if (claimed.meta.changes !== 1) throw new Error("Code release is already in progress or uncertain. Check the Slack thread before retrying.");
   try {
-    const result = await releaseApprovedLockCode(approval.tower_id, approval.site_name, parentTs);
+    approval.confirmed_by = actorEmail.trim().toLowerCase();
+    const result = await releaseApprovedLockCode(approval.tower_id, approval.site_name, parentTs, access.slackId);
     await db.prepare("UPDATE tower_ntrip_approvals SET status = ? WHERE parent_ts = ?")
       .bind(result.codeSent ? "sent" : result.deliveryUncertain ? "uncertain" : "pending", parentTs).run();
     return result.codeSent ? { ...result, ...await updateConfirmedNtripRequest(parentTs, approval) } : result;
@@ -188,7 +195,7 @@ export async function confirmNtripDisabled(parentTs: string, actorEmail: string)
   }
 }
 
-async function releaseApprovedLockCode(towerId: string, siteName: string, parentTs: string): Promise<{sent: boolean; codeSent: boolean; warning?: string; deliveryUncertain?: boolean}> {
+async function releaseApprovedLockCode(towerId: string, siteName: string, parentTs: string, actorSlackId:string): Promise<{sent: boolean; codeSent: boolean; warning?: string; deliveryUncertain?: boolean}> {
   const db = database();
   const row = await db.prepare("SELECT lock_code FROM tower_overrides WHERE tower_id = ?")
     .bind(towerId).first<{ lock_code: string | null }>();
@@ -206,7 +213,7 @@ async function releaseApprovedLockCode(towerId: string, siteName: string, parent
     .bind(id, towerId, CHANNEL, parentTs, now, now + THREE_HOURS).run();
   let codeTs: string;
   try {
-    codeTs = await post(`Lock code for tower ${towerId} at ${siteName}:\n${row.lock_code}\n\nThis reply is queued for hourly cleanup after three hours (normally deleted within 3–4 hours; failed checks can delay deletion).`, parentTs);
+    codeTs = await post(`Lock code for tower ${towerId} at ${siteName}:\n${row.lock_code}\n\nThis reply is queued for hourly cleanup after three hours (normally deleted within 3–4 hours; failed checks can delay deletion).`, parentTs, false, undefined, undefined, CHANNEL, actorSlackId);
   } catch {
     await db.prepare("UPDATE slack_lock_code_messages SET last_error = ? WHERE id = ?")
       .bind("Code delivery not confirmed; inspect the original thread before retrying.", id).run();
@@ -460,4 +467,39 @@ export async function testSurveyClaim(requestId:string, action:"create"|"followu
     }
   }
   return {...await getSurveyClaim(id,actorUserId),testOnly:true,claimUrl:`https://walmart-dds-towers.zipline.chatgpt.site/?surveyClaim=${encodeURIComponent(id)}`};
+}
+
+
+export async function towerWorkflowStatus() {
+  const db=database();
+  const approvals=await db.prepare("SELECT a.id,a.tower_id,a.parent_ts,a.created_at,a.status,a.confirmed_by,a.confirmed_at,t.lowered_at FROM tower_ntrip_approvals a LEFT JOIN tower_lowering_threads t ON t.parent_ts=a.parent_ts WHERE a.parent_ts=(SELECT b.parent_ts FROM tower_ntrip_approvals b WHERE b.tower_id=a.tower_id ORDER BY b.created_at DESC,b.parent_ts DESC LIMIT 1) ORDER BY a.created_at DESC LIMIT 200").all<{id:string;tower_id:string;parent_ts:string;created_at:number;status:string;confirmed_by:string|null;confirmed_at:number|null;lowered_at:number|null}>();
+  const surveys=await db.prepare("SELECT f.id,f.tower_id,f.parent_ts,f.reminded_at,f.claimed_name,f.claimed_slack_id,f.claimed_at,f.claim_notice_state,f.followup_ts FROM tower_survey_followups f WHERE f.id NOT LIKE 'test-survey:%' AND f.id=(SELECT b.id FROM tower_survey_followups b WHERE b.tower_id=f.tower_id AND b.id NOT LIKE 'test-survey:%' ORDER BY b.reminded_at DESC,b.id DESC LIMIT 1) ORDER BY f.reminded_at DESC LIMIT 200").all<{id:string;tower_id:string;parent_ts:string;reminded_at:number;claimed_name:string|null;claimed_slack_id:string|null;claimed_at:number|null;claim_notice_state:string|null;followup_ts:string|null}>();
+  const saved=await db.prepare("SELECT state_json FROM tower_alert_monitor WHERE id=1").first<{state_json:string}>();
+  let observations:Record<string,{lowered:boolean;at:number;raisedAt:number|null}>={};try{observations=JSON.parse(saved?.state_json||"{}").towers||{}}catch{}
+  const result:Record<string,object>={};
+  const labels:Record<string,string>={pending:"Awaiting NTRIP confirmation",sending:"Code release in progress",uncertain:"Check Slack — delivery uncertain",cancelling:"Cancelling request",cancel_failed:"Cancellation needs attention",cancelled:"Request cancelled",sent:"NTRIP confirmed · code released"};
+  for(const a of approvals.results){
+    let label=labels[a.status]||"Check request status",tone="waiting";
+    if(a.status==='pending' && a.confirmed_at)label="NTRIP confirmed · code withheld";
+    if(a.status==='pending' && Date.now()-a.created_at>24*60*60_000)label="Request expired";
+    const o=observations[a.tower_id];let detail=a.confirmed_by && a.confirmed_at ? "Confirmed by "+a.confirmed_by.split('@')[0].replace(/[._]/g,' '):"";
+    if(a.status==='sent'){
+      tone="confirmed";
+      if(o && o.at>=a.created_at && Date.now()-o.at<=90*60_000 && o.lowered){label="Maintenance · tower observed lowered";detail+=" · observed position";}
+      else if(o && o.at>=a.created_at && Date.now()-o.at<=90*60_000 && o.raisedAt && (a.lowered_at || o.raisedAt>=a.created_at)){label="Raised · awaiting resurvey reminder";}
+      else detail+=" · waiting for current position evidence";
+    }
+    if(['uncertain','cancel_failed','sending','cancelling'].includes(a.status))tone="attention";
+    result[a.tower_id]={requestId:a.id,label,tone,detail,parentTs:a.parent_ts,updatedAt:a.confirmed_at||a.created_at};
+  }
+  for(const f of surveys.results){
+    const a=approvals.results.find(a=>a.tower_id===f.tower_id);
+    if(a && a.created_at>f.reminded_at)continue;
+    const parentTs=await canonicalSurveyParent(f.tower_id,f.parent_ts,f.id,f.reminded_at);
+    result[f.tower_id]={requestId:a?.id||null,label:f.claimed_at?"Survey claimed":"Needs resurvey",tone:f.claimed_at?"assigned":"waiting",
+      detail:f.claimed_at ? (f.claimed_name||"A resurveyor")+" volunteered · MX work order still required" : "Waiting for an RTK resurveyor to volunteer",
+      volunteerSlackId:f.claimed_slack_id||null,surveyId:f.id,parentTs,updatedAt:f.claimed_at||f.reminded_at,
+      followupSent:Boolean(f.followup_ts),noticeState:f.claim_notice_state};
+  }
+  return result;
 }
