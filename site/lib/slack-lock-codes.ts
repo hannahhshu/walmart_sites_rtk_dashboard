@@ -36,13 +36,16 @@ async function slack(method: "chat.postMessage" | "chat.update" | "chat.delete" 
   return result;
 }
 
-async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL, confirmationActorId?: string) {
+async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL, confirmationActorId?: string, codeRequesterId?: string, codeRequesterName?: string) {
   if (!KNOWN_CHANNELS.has(channelId)) throw new Error("Invalid Slack destination.");
   if (confirmationActorId && !/^[UW][A-Z0-9]{8,}$/.test(confirmationActorId)) throw new Error("Invalid confirmation actor.");
-  const confirmation = confirmationActorId ? `<@${confirmationActorId}> confirmed NTRIP is disabled for this tower.` : undefined;
+  if (codeRequesterId && !/^[UW][A-Z0-9]{8,}$/.test(codeRequesterId)) throw new Error("Invalid requester ID.");
+  const safeRequesterName = (codeRequesterName || "Requester").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const greeting = confirmationActorId ? `${codeRequesterId ? `<@${codeRequesterId}>` : safeRequesterName}, here is the lock code for your requested tower.` : undefined;
+  const confirmation = confirmationActorId ? `<@${confirmationActorId}> confirmed NTRIP was disabled for this tower.` : undefined;
   const result = await slack("chat.postMessage", {
-    channel: channelId, text: confirmation ? confirmation + "\n\n" + text : text, mrkdwn: allowMentions, unfurl_links: false, unfurl_media: false,
-    blocks: [{ type: "section", text: allowMentions ? { type: "mrkdwn", text } : { type: "plain_text", text, emoji: false } }, ...(confirmation ? [{type:"section",text:{type:"mrkdwn",text:confirmation}}] : []),
+    channel: channelId, text: greeting ? greeting + "\n\n" + text + "\n\n" + confirmation : text, mrkdwn: allowMentions, unfurl_links: false, unfurl_media: false,
+    blocks: [...(greeting ? [{type:"section",text:{type:"mrkdwn",text:greeting}}] : []), { type: "section", text: allowMentions ? { type: "mrkdwn", text } : { type: "plain_text", text, emoji: false } }, ...(confirmation ? [{type:"section",text:{type:"mrkdwn",text:confirmation}}] : []),
       ...(confirmationId ? [{type: "actions", elements: [
         {type: "button", text: {type: "plain_text", text: "Confirm NTRIP disabled"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
         {type: "button", text: {type: "plain_text", text: "Cancel request"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
@@ -185,7 +188,7 @@ export async function confirmNtripDisabled(parentTs: string, actorEmail: string)
   if (claimed.meta.changes !== 1) throw new Error("Code release is already in progress or uncertain. Check the Slack thread before retrying.");
   try {
     approval.confirmed_by = actorEmail.trim().toLowerCase();
-    const result = await releaseApprovedLockCode(approval.tower_id, approval.site_name, parentTs, access.slackId);
+    const result = await releaseApprovedLockCode(approval.tower_id, approval.site_name, parentTs, access.slackId, approval.requester_email, approval.requester);
     await db.prepare("UPDATE tower_ntrip_approvals SET status = ? WHERE parent_ts = ?")
       .bind(result.codeSent ? "sent" : result.deliveryUncertain ? "uncertain" : "pending", parentTs).run();
     return result.codeSent ? { ...result, ...await updateConfirmedNtripRequest(parentTs, approval) } : result;
@@ -195,7 +198,7 @@ export async function confirmNtripDisabled(parentTs: string, actorEmail: string)
   }
 }
 
-async function releaseApprovedLockCode(towerId: string, siteName: string, parentTs: string, actorSlackId:string): Promise<{sent: boolean; codeSent: boolean; warning?: string; deliveryUncertain?: boolean}> {
+async function releaseApprovedLockCode(towerId: string, siteName: string, parentTs: string, actorSlackId:string, requesterEmail:string|null, requesterName:string): Promise<{sent: boolean; codeSent: boolean; warning?: string; deliveryUncertain?: boolean}> {
   const db = database();
   const row = await db.prepare("SELECT lock_code FROM tower_overrides WHERE tower_id = ?")
     .bind(towerId).first<{ lock_code: string | null }>();
@@ -213,7 +216,8 @@ async function releaseApprovedLockCode(towerId: string, siteName: string, parent
     .bind(id, towerId, CHANNEL, parentTs, now, now + THREE_HOURS).run();
   let codeTs: string;
   try {
-    codeTs = await post(`Lock code for tower ${towerId} at ${siteName}:\n${row.lock_code}\n\nThis reply is queued for hourly cleanup after three hours (normally deleted within 3–4 hours; failed checks can delay deletion).`, parentTs, false, undefined, undefined, CHANNEL, actorSlackId);
+    const requesterId = requesterEmail ? await resolveRequesterSlackId(requesterEmail) : undefined;
+    codeTs = await post(`Lock code for tower ${towerId} at ${siteName}:\n${row.lock_code}\n\nThis lock-code message will be removed in 3–4 hours.`, parentTs, false, undefined, undefined, CHANNEL, actorSlackId, requesterId, requesterName);
   } catch {
     await db.prepare("UPDATE slack_lock_code_messages SET last_error = ? WHERE id = ?")
       .bind("Code delivery not confirmed; inspect the original thread before retrying.", id).run();

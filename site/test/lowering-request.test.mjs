@@ -134,7 +134,7 @@ test('each current group member releases once into the original thread with audi
    h.signInAs(email);const {parentTs}=await(await h.post(request())).json();const before=h.calls.length;
    const results=await Promise.all([h.confirm(confirmationRequest(parentTs)),h.confirm(confirmationRequest(parentTs))]);
    assert.ok(results.some(response=>response.status===200));assert.equal(h.calls.length,before+2);
-   const code=h.calls.slice(before).find(c=>c.method==='chat.postMessage');assert.equal(code.payload.thread_ts,parentTs);assert.equal(code.payload.blocks[0].text.type,'plain_text');
+   const code=h.calls.slice(before).find(c=>c.method==='chat.postMessage');assert.equal(code.payload.thread_ts,parentTs);assert.equal(code.payload.blocks.find(b=>b.text.type==='plain_text').text.type,'plain_text');
    const update=h.calls.at(-1);assert.equal(update.method,'chat.update');assert.equal(update.payload.ts,parentTs);assert.equal(update.payload.blocks.some(b=>b.type==='actions'),false);assert.match(update.payload.text,/NTRIP disabled — confirmed/);assert.match(update.payload.text,/Requested by: <@/);assert.ok(!JSON.stringify(update).includes('fixture-lock'));
    const approval=h.db.prepare('SELECT * FROM tower_ntrip_approvals WHERE parent_ts=?').get(parentTs);
    assert.equal(approval.status,'sent');assert.equal(approval.confirmed_by,email);assert.equal(approval.confirmed_at,h.now());
@@ -346,7 +346,7 @@ test('anonymous, cross-origin, malformed and client-supplied code requests never
  const h=harness();try{assert.equal((await h.postThenConfirm(request(body,'https://elsewhere.test'))).status,403);for(const input of [null,[],{...body,towerId:'bad'},{...body,siteName:'Anna'},{...body,requester:'fake'},{...body,lockCode:'injected'}])assert.equal((await h.postThenConfirm(request(input))).status,400);h.anonymous();assert.equal((await h.postThenConfirm(request())).status,401);assert.equal(h.calls.length,0);}finally{h.db.close()}
 });
 test('viewer request creates a bot parent and code reply in that same thread; code stays out of browser and queue',async()=>{
- const h=harness();try{h.code();h.healthy();const response=await h.postThenConfirm(request());assert.equal(response.status,200);const result=await response.json();assert.equal(result.codeSent,true);assert.ok(!JSON.stringify(result).includes('fixture-lock'));assert.equal(h.calls.length,3);const [parent,reply]=h.calls;assert.ok(parent.payload.text.startsWith('Tower lowering request\n\n'));assert.ok(!parent.payload.text.includes('THIS IS A TEST'));assert.ok(!parent.payload.text.includes('Replying in Slack'));assert.ok(!reply.payload.text.includes('THIS IS A TEST'));assert.match(parent.payload.text,/Requested by: <@U0BUG9BS6Q3>/);assert.ok(!parent.payload.text.includes('fixture-lock'));assert.equal(reply.payload.thread_ts,'1700000000.000001');assert.equal(reply.payload.reply_broadcast,false);assert.equal(reply.payload.blocks[0].text.type,'plain_text');assert.match(reply.payload.text,/fixture-lock/);const job=h.db.prepare('SELECT * FROM slack_lock_code_messages').get();assert.equal(job.parent_ts,reply.payload.thread_ts);assert.equal(job.code_message_ts,'1700000000.000002');assert.equal(job.expires_at-job.created_at,3*60*60_000);assert.ok(!JSON.stringify(job).includes('fixture-lock'));}finally{h.db.close()}
+ const h=harness();try{h.code();h.healthy();const response=await h.postThenConfirm(request());assert.equal(response.status,200);const result=await response.json();assert.equal(result.codeSent,true);assert.ok(!JSON.stringify(result).includes('fixture-lock'));assert.equal(h.calls.length,3);const [parent,reply]=h.calls;assert.ok(parent.payload.text.startsWith('Tower lowering request\n\n'));assert.ok(!parent.payload.text.includes('THIS IS A TEST'));assert.ok(!parent.payload.text.includes('Replying in Slack'));assert.ok(!reply.payload.text.includes('THIS IS A TEST'));assert.match(parent.payload.text,/Requested by: <@U0BUG9BS6Q3>/);assert.ok(!parent.payload.text.includes('fixture-lock'));assert.equal(reply.payload.thread_ts,'1700000000.000001');assert.equal(reply.payload.reply_broadcast,false);assert.equal(reply.payload.blocks.find(b=>b.text.type==='plain_text').text.type,'plain_text');assert.match(reply.payload.text,/fixture-lock/);const job=h.db.prepare('SELECT * FROM slack_lock_code_messages').get();assert.equal(job.parent_ts,reply.payload.thread_ts);assert.equal(job.code_message_ts,'1700000000.000002');assert.equal(job.expires_at-job.created_at,3*60*60_000);assert.ok(!JSON.stringify(job).includes('fixture-lock'));}finally{h.db.close()}
 });
 test('missing code sends a helpful thread reply instead of an invented code',async()=>{
  const h=harness();try{h.healthy();const result=await(await h.postThenConfirm(request())).json();assert.equal(result.codeSent,false);assert.match(h.calls[1].payload.text,/No lock code is saved/);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM slack_lock_code_messages').get().n,0);}finally{h.db.close()}
@@ -359,7 +359,7 @@ test('requester mention follows authenticated email, preserves plain code replie
   const [parent,code]=h.calls;assert.match(parent.payload.text,/Requested by: <@U0B77GTV1CG>/);
   assert.match(parent.payload.text,/<!subteam\^S0CF5RJNGP5\|rtk-resurveyors>/);assert.equal(parent.payload.mrkdwn,true);
   assert.ok(!parent.payload.text.includes('U0UNWANTED'));assert.match(parent.payload.text,/US\/DFW\/Anna\/Walmart-6963/);assert.equal(parent.payload.blocks[0].text.type,'mrkdwn');
-  assert.equal(code.payload.blocks[0].text.type,'plain_text');assert.equal(code.payload.thread_ts,'1700000000.000001');
+  assert.equal(code.payload.blocks.find(b=>b.text.type==='plain_text').text.type,'plain_text');assert.equal(code.payload.thread_ts,'1700000000.000001');
   const before=h.calls.length;const invalid=await h.postThenConfirm(request({...body,requesterId:'U0UNWANTED'}));assert.equal(invalid.status,400);assert.equal(h.calls.length,before);
  }finally{h.db.close()}
 });
@@ -685,7 +685,7 @@ test('legacy standalone resurvey followup returns to its preceding request witho
 test('NTRIP code reply and persistent parent attribute the verified confirmer, and retry never changes the actor',async()=>{
  const h=harness();try{
   h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();h.signInAs('gio.baena@flyzipline.com');await h.confirm(confirmationRequest(parentTs));
-  const code=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.equal(code.payload.blocks[0].text.type,'plain_text');assert.match(code.payload.blocks[1].text.text,/<@U0AS8CQSE02> confirmed NTRIP is disabled/);assert.equal(code.payload.mrkdwn,false);
+  const code=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.equal(code.payload.blocks.find(b=>b.text.type==='plain_text').text.type,'plain_text');assert.match(code.payload.blocks.at(-1).text.text,/<@U0AS8CQSE02> confirmed NTRIP was disabled/);assert.equal(code.payload.mrkdwn,false);
   assert.match(h.calls.at(-1).payload.text,/confirmed by <@U0AS8CQSE02>/);assert.ok(!JSON.stringify(h.calls.at(-1)).includes('fixture-lock'));
   h.signInAs('hannah.shu@flyzipline.com');await h.confirm(confirmationRequest(parentTs));assert.match(h.calls.at(-1).payload.text,/confirmed by <@U0AS8CQSE02>/);assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs).length,1);
  }finally{h.db.close()}
@@ -718,4 +718,22 @@ test('workflow rendering escapes text, validates links and never invents survey 
  const s=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');const fragment=s.slice(s.indexOf('function workflowStatus('),s.indexOf('\nfunction loweringControls('));
  const ctx=vm.createContext({towerWorkflows:{tower:{label:'<img src=x onerror=alert(1)>',tone:'bad',detail:'<script>bad</script>',parentTs:'javascript:bad',volunteerSlackId:'bad',updatedAt:0}},workflowLoaded:true,canConfirmNtrip:true,escapeHtml:v=>String(v).replaceAll('<','&lt;').replaceAll('>','&gt;'),slackLogo:()=>''});vm.runInContext(fragment,ctx);
  const html=ctx.workflowStatus({towerId:'tower'});assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img'));assert.ok(!html.includes('javascript:'));assert.match(html,/workflow-waiting/);assert.ok(!html.includes('complete'));
+});
+
+
+test('code reply greets its original requester and separately attributes the verified confirmer',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();h.signInAs('new.viewer@flyzipline.com');const {parentTs}=await(await h.post(request())).json();h.signInAs('gio.baena@flyzipline.com');await h.confirm(confirmationRequest(parentTs));
+  const reply=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.match(reply.payload.blocks[0].text.text,/^<@U0NEWUSER123>, here is the lock code/);assert.equal(reply.payload.blocks[0].text.type,'mrkdwn');
+  const code=reply.payload.blocks.find(b=>b.text.type==='plain_text');assert.match(code.text.text,/fixture-lock/);assert.match(code.text.text,/will be removed in 3–4 hours/);assert.doesNotMatch(code.text.text,/normally|hourly cleanup/);assert.equal(reply.payload.mrkdwn,false);
+  assert.match(reply.payload.blocks.at(-1).text.text,/<@U0AS8CQSE02> confirmed NTRIP was disabled/);
+  const count=h.calls.filter(c=>c.method==='chat.postMessage').length;await h.confirm(confirmationRequest(parentTs));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,count);
+ }finally{h.db.close()}
+});
+
+test('unmatched requester uses an escaped name in the code reply rather than a guessed Slack mention',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();h.signInAs('unknown.viewer@flyzipline.com');const {parentTs}=await(await h.post(request())).json();h.db.prepare('UPDATE tower_ntrip_approvals SET requester=? WHERE parent_ts=?').run('<!channel> Viewer',parentTs);h.signInAs('hannah.shu@flyzipline.com');h.db.prepare('UPDATE tower_ntrip_approvals SET requester_email=NULL WHERE parent_ts=?').run(parentTs);await h.confirm(confirmationRequest(parentTs));
+  const reply=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.match(reply.payload.blocks[0].text.text,/&lt;!channel&gt; Viewer/);assert.doesNotMatch(reply.payload.blocks[0].text.text,/<!channel>|<@[UW]/);
+ }finally{h.db.close()}
 });

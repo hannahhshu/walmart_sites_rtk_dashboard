@@ -62,3 +62,7 @@ All 88 source tests passed; the 62 affected request/notification tests passed af
 ## Version 84 verification (November 10, 2026)
 
 All 92 tests passed, including viewer-safe workflow projection, state transitions, secret exclusion, cancellation/uncertainty, synthetic survey exclusion, escaped rendering and verified confirmer identity retained across retries. TypeScript, JavaScript syntax, whitespace checks and supported build passed. A synthetic read-only UI preview was checked in light/dark themes, including needs-resurvey and volunteer states. No live Slack posts, real approvals, code releases, survey claims or D1 state changes were made for QA.
+
+## Version 85 verification (November 12, 2026)
+
+All 68 affected request-workflow tests passed, including distinct requester/confirmer identities, safe name fallback, plain-text code handling, requested cleanup wording, thread targeting and replay suppression. TypeScript, whitespace checks and supported build passed. No live approvals, code releases, test Slack posts or saved monitor-state changes were used for verification.
