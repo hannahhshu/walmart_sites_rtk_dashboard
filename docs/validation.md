@@ -66,3 +66,7 @@ All 92 tests passed, including viewer-safe workflow projection, state transition
 ## Version 85 verification (November 12, 2026)
 
 All 68 affected request-workflow tests passed, including distinct requester/confirmer identities, safe name fallback, plain-text code handling, requested cleanup wording, thread targeting and replay suppression. TypeScript, whitespace checks and supported build passed. No live approvals, code releases, test Slack posts or saved monitor-state changes were used for verification.
+
+## Version 86 verification (November 12, 2026)
+
+All 68 affected request/claim tests passed, including verified Dallas MX leads group mention, named survey assignee, same-thread delivery and unchanged group-only completion follow-up. TypeScript, whitespace checks, supported build and handoff snapshot checks passed. No live survey claims, Slack test posts, code releases or monitor-state mutations were used for verification. Mark Truty was added to the existing Slack group and its seven-member count was confirmed.

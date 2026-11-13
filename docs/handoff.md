@@ -150,3 +150,7 @@ The request area now displays the latest workflow phase, trusted NTRIP confirmer
 ## Version 85: requester greeting in code reply
 
 New code replies greet the original requester with a verified Slack mention, or an escaped saved name if no account match is available. The code remains in a plain-text block. The reply says “This lock-code message will be removed in 3–4 hours” and separately mentions who confirmed NTRIP was disabled. Actual hourly cleanup and failure behavior are unchanged. Replies are not duplicated on confirmation retry, and existing historical replies are not edited.
+
+## Version 86: Dallas MX leads work-order mention
+
+Survey volunteer notices and the updated reminder now tag @dallas-mx-leads (S0CH9607S1L), ask them to create a Zerp work order, assign it to the mentioned volunteer and share the link in the same thread. Work-order creation remains manual. The group has seven members including Mark Truty as verified November 12. This group grants no new dashboard/workflow permissions. Test notices remain isolated; 24-hour completion reminders still mention only @rtk-resurveyors.

@@ -37,3 +37,7 @@ The owner-only POST /api/survey-claims/test can create a synthetic survey in #rt
 Test claim links use the normal authenticated claim confirmation. A test row may target only the fixed test channel; real rows continue to require the active production channel. Production monitor queues/counts explicitly exclude test IDs. The owner can use action followup to post one immediate labeled 24-hour-message preview in that same test thread after a claim. This does not change the real timer or create observations, NTRIP approvals, lock-code jobs, or work orders.
 
 The claim GET hides its button for nonmembers or unverifiable membership; POST and the claim function recheck current membership and the exact verified Slack identity. Separate baseline/individual editing rights do not bypass the membership requirement for either NTRIP confirmation or survey claiming.
+
+## Dallas MX leads work-order request
+
+Production volunteer notices and the updated survey reminder mention @dallas-mx-leads (S0CH9607S1L) and explicitly ask them to create a Zerp work order, assign it to the verified survey volunteer, and share its link in the same thread. This does not create work orders or grant workflow permissions to the MX group. Synthetic survey notices do not ping the MX group or request real work. The 24-hour follow-up remains RTK Resurveyors only.

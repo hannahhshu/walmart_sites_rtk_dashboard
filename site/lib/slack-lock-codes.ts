@@ -10,6 +10,7 @@ const KNOWN_CHANNELS = new Set([ORIGINAL_CHANNEL, "C0CF79RJJCD"]);
 const TEST_CHANNEL = "C0CF79RJJCD";
 const TEAM = "T1NMQSRKN";
 const RESURVEYORS = "<!subteam^S0CF5RJNGP5|rtk-resurveyors>";
+const MX_LEADS = "<!subteam^S0CH9607S1L|dallas-mx-leads>";
 const THREE_HOURS = 3 * 60 * 60_000;
 const HEALTH_WINDOW = 90 * 60_000;
 
@@ -394,7 +395,7 @@ export async function getSurveyClaim(id:string, actorUserId:string) {
 async function updateSurveyClaimMessage(row:SurveyRow) {
   if (!row.claimed_slack_id || !/^[UW][A-Z0-9]{8,}$/.test(row.claimed_slack_id)) throw new Error("Invalid survey owner.");
   const text = row.reminder_text || `RTK survey requested for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g, ' ')}.`;
-  const assigned = row.id.startsWith("test-survey:") ? `THIS IS A TEST — Survey volunteer: <@${row.claimed_slack_id}>. Do not create a real work order.` : `Survey volunteer: <@${row.claimed_slack_id}>. MX shift leads still need to create and assign the Zerp work order.`;
+  const assigned = row.id.startsWith("test-survey:") ? `THIS IS A TEST — Survey volunteer: <@${row.claimed_slack_id}>. Do not create a real work order.` : `Survey volunteer: <@${row.claimed_slack_id}>. ${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Share the work-order link in this thread.`;
   // Updating this exact bot reminder is idempotent; the claim action is removed.
   await slack("chat.update", {channel:row.channel_id, ts:row.reminder_ts, text:text+"\n\n"+assigned,
     blocks:[{type:"section",text:{type:"mrkdwn",text}}, {type:"context",elements:[{type:"mrkdwn",text:assigned}]}]});
@@ -434,7 +435,7 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
   }
   try {
     const site = row.site_name.replace(/[<>&\r\n]/g,' ');
-    const notice = row.id.startsWith("test-survey:") ? `THIS IS A TEST — <@${row.claimed_slack_id}> has volunteered for this synthetic survey. The claim and thread reply work; do not create a real work order or move a tower.` : `<@${row.claimed_slack_id}> has volunteered for the RTK survey of tower ${row.tower_id} at ${site}. MX shift leads, please create and assign the Zerp work order to them and share its link in this thread.`;
+    const notice = row.id.startsWith("test-survey:") ? `THIS IS A TEST — <@${row.claimed_slack_id}> has volunteered for this synthetic survey. The claim and thread reply work; do not create a real work order or move a tower.` : `<@${row.claimed_slack_id}> has volunteered for the RTK survey of tower ${row.tower_id} at ${site}.\n\n${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Please share the work-order link in this thread.`;
     const ts = await post(notice,row.parent_ts,true,undefined,undefined,row.channel_id);
     await db.prepare("UPDATE tower_survey_followups SET claim_notice_ts = ?, claim_notice_state = 'sent' WHERE id = ?").bind(ts,id).run();
   } catch (error) {
