@@ -69,6 +69,12 @@ export const towerSurveyFollowups = sqliteTable("tower_survey_followups", {
   claimedAt: integer("claimed_at"),
   claimNoticeTs: text("claim_notice_ts"),
   claimNoticeState: text("claim_notice_state"),
+  completedBy: text("completed_by"),
+  completedName: text("completed_name"),
+  completedSlackId: text("completed_slack_id"),
+  completedAt: integer("completed_at"),
+  completionNoticeTs: text("completion_notice_ts"),
+  completionNoticeState: text("completion_notice_state"),
 });
 
 export const towerNtripApprovals = sqliteTable("tower_ntrip_approvals", {

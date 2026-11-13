@@ -28,8 +28,10 @@ flowchart TD
     I --> J[Threaded survey reminder mentions RTK Resurveyors]
     J --> V[Volunteer confirms via dashboard]
     V --> M[MX lead assigns Zerp work order]
-    M --> K[24-hour follow-up tags RTK Resurveyors]
-    J --> U[Unclaimed: follow-up tags RTK Resurveyors]
+    V --> K[24 hours after claim: follow-up tags RTK Resurveyors]
+    J --> U[Unclaimed: awaiting volunteer, no completion countdown]
+    K --> L[Resurveyor explicitly closes via dashboard]
+    L --> N[Thread mentions closer; manually set RTK Active]
 ```
 
 Slack confirmation and cancellation buttons are URL buttons into the authenticated dashboard. The person must explicitly confirm in a dialog. Incoming Slack replies and reactions are not consumed. NTRIP disabling and physical tower movement are human actions.
@@ -48,6 +50,7 @@ Requests created before cancellation ownership was added have no trusted request
 | Edit local IP, switch, status, or lock code | Baseline emails in `lib/dashboard-access.ts`, D1 `dashboard_editor_grants`, or verified current @rtk-resurveyors membership |
 | Add dashboard editors | Original 17 editors in `lib/dashboard-access.ts`; additions do not inherit this right |
 | Confirm NTRIP disabled | Verified live @rtk-resurveyors membership in `lib/ntrip-access.ts`; no owner/editor/old-list bypass |
+| Claim or complete survey | Verified current @rtk-resurveyors membership; no editor bypass |
 | Cancel pending request | Trusted requester email or any current dashboard editor |
 | Use monitor/cleanup MCP tools | Owner email check in `app/mcp/route.ts`, currently Hannah |
 
@@ -58,12 +61,12 @@ Paths in this table are relative to `site/`. Authorization uses Sites-authentica
 - Two enabled owner-operated cloud jobs run hourly: tower monitoring and expired-code cleanup. An old one-shot verification job remains disabled; it is not the recurring monitor.
 - A request is immediately posted when its button is used. Lowering/raising detection depends on hourly checks and archived source freshness.
 - The raised interval must be supported by observations spanning 30 minutes; wall-clock waiting alone is insufficient. Observations older than 90 minutes block reminders. The query replays approximately six hours of events.
-- The 24-hour follow-up starts when the survey reminder is sent. It runs on the first successful monitor check after it becomes due.
+- The 24-hour completion follow-up starts at the first saved survey claim. Unclaimed surveys do not start this countdown. Retries preserve the deadline; existing pending claims receive the full 24 hours. It runs on the first successful hourly monitor check after it becomes due.
 - Code cleanup runs on the first successful hourly check after three hours, normally 3–4 hours after posting. Failures can extend this.
 - Operational Slack timestamps use `America/Chicago`. The cloud schedules are configured with `America/Los_Angeles`; scheduling timezone and event-display timezone are different concerns.
-- A lowering/resurvey cycle uses its matching request thread. Without a request, the lowered alert starts a new thread and subsequent survey reminders and follow-ups reply there. A later cycle gets a new thread. Legacy cycles without a saved lowering parent use the raised reminder as the follow-up parent. NTRIP requests and survey messages mention @rtk-resurveyors. The explicit NTRIP confirmation allowlist remains unchanged.
+- A lowering/resurvey cycle uses its matching request thread. Without a request, lowering stays silent and the survey reminder starts a new thread for that cycle. A later cycle gets a new thread. Legacy cycles without a saved lowering parent use the raised reminder as the follow-up parent. NTRIP requests and survey messages mention @rtk-resurveyors. The explicit NTRIP confirmation allowlist remains unchanged.
 
-There is no incident.io integration, automated Zerp assignment, completion parser, or incident closure. Survey volunteering is separate from actual work-order assignment; see [survey claims](../site/docs/survey-claims.md).
+There is no incident.io integration, automated Zerp assignment or Slack reply parser. Survey-cycle completion requires an explicit authenticated dashboard confirmation; it does not close a Zerp work order or change RTK status. Survey volunteering is separate from actual work-order assignment; see [survey claims](../site/docs/survey-claims.md).
 
 ## Persistent state
 
@@ -76,7 +79,7 @@ There is no incident.io integration, automated Zerp assignment, completion parse
 | `tower_ntrip_approvals` | Request identity, trusted requester email, approval/cancellation status and audit |
 | `slack_lock_code_messages` | Code-reply IDs, expiry, cleanup lease and errors; no actual code values |
 | `slack_lock_code_cleanup` | Last cleanup health check |
-| `tower_survey_followups` | Reminder parent and due/sent status for one follow-up |
+| `tower_survey_followups` | Cycle parent, claim/deadline, follow-up delivery, closure actor and notification state |
 
 Database exports are not source artifacts. Preserve production state during deploys and migrations.
 

@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 10, 2026**, at Sites version **81**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 13, 2026**, at Sites version **87**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -42,7 +42,7 @@ There is also a disabled one-shot cloud verification task. It is not the recurri
 - Slack buttons open the dashboard. The bot does not listen to Slack confirmations, replies, or reactions. An immediate native Slack interaction flow would need a supported authenticated backend and Slack event/interaction configuration.
 - Hourly cloud jobs and archive latency delay detection. Code expiry is normally 3–4 hours, not an exact three-hour deletion guarantee.
 - Automatic requester directory matching was verified healthy after Slack admin approval and reinstall on November 4. The verified fallback map remains available for lookup failures.
-- Survey volunteering is implemented through a Slack URL button and explicit dashboard confirmation. MX shift leads still create and assign Zerp work orders manually. Completion parsing and automatic closure remain unimplemented.
+- Survey volunteering is implemented through a Slack URL button and explicit dashboard confirmation. MX shift leads still create and assign Zerp work orders manually. Explicit group-only survey completion is implemented; Slack reply parsing and automatic closure remain unimplemented.
 - There is no incident.io integration; that approach was abandoned.
 - Owner-only MCP authorization and schedules currently depend on Hannah. Transfer is not completed by copying source to another account.
 - Existing root-checkout uncommitted changes were deliberately excluded. The older prototype's committed files are retained at the root; its README is archived in [legacy-local-app.md](legacy-local-app.md).
@@ -154,3 +154,8 @@ New code replies greet the original requester with a verified Slack mention, or 
 ## Version 86: Dallas MX leads work-order mention
 
 Survey volunteer notices and the updated reminder now tag @dallas-mx-leads (S0CH9607S1L), ask them to create a Zerp work order, assign it to the mentioned volunteer and share the link in the same thread. Work-order creation remains manual. The group has seven members including Mark Truty as verified November 12. This group grants no new dashboard/workflow permissions. Test notices remain isolated; 24-hour completion reminders still mention only @rtk-resurveyors.
+
+
+## Version 87: claimed-survey timer and explicit completion
+
+The follow-up is due 24 hours after the first saved claim, with pending legacy claims protected against early delivery. Unclaimed surveys have no completion countdown; retries keep the original deadline. The next successful hourly monitor check posts the reminder. Current @rtk-resurveyors members can close a cycle through Survey completed / close in Slack or Complete survey in the dashboard. Both open an explicit dashboard confirmation. Closure mentions its verified actor in the original thread, removes the bot’s survey action buttons, stops pending completion follow-ups and reminds the closer to set RTK Status to Active manually. Claim notices remind the volunteer to set Surveying in progress. Migration 0014 is additive; existing monitor state, codes and schedules stay intact. See [completion and recovery](../site/docs/survey-completion.md).

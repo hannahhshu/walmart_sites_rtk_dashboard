@@ -27,18 +27,19 @@ The development server normally uses `http://127.0.0.1:5173/`. Live Snowflake, S
 
 ## Current workflow
 
-1. When all RTK towers at a site are Active (at least two identified), a signed-in visitor can request lowering. Slack tags DFW GSSO on-call and the verified requester when a Slack identity can be matched.
+1. When all RTK towers at a site are Active (at least two identified), a signed-in visitor can request lowering. Slack tags RTK Resurveyors and the verified requester when a Slack identity can be matched.
 2. The code stays held until an authorized person confirms NTRIP is disabled on the dashboard. The Slack button opens that signed-in confirmation page; the software does not disable NTRIP itself.
 3. The code is posted once into the original thread and queued for hourly cleanup after three hours, normally within 3–4 hours.
 4. Before code release starts, the requester or a dashboard editor can cancel the request. Cancellation deletes the stored Slack parent, removes approval controls, and blocks code release.
-5. Observed lowering and survey reminders use one thread per lowering/resurvey cycle. Without a valid request, the lowered alert starts that cycle’s thread. A reminder requires observations spanning at least 30 minutes continuously raised after lowering.
-6. A one-time follow-up is due 24 hours after the survey reminder. Automated survey claiming, reply interpretation, and completion/closure are not implemented.
+5. Lowering is tracked silently. A survey reminder requires fresh observations spanning at least 30 minutes continuously raised after lowering and uses the original request/code thread. Without a valid request it starts its own cycle thread.
+6. A current @rtk-resurveyors member can volunteer through I’ll do this survey. The bot mentions the volunteer, asks @dallas-mx-leads to create/assign a Zerp work order, and reminds the surveyor to set RTK Status to Surveying in progress.
+7. A one-time completion follow-up is due 24 hours after the claim, on the next successful hourly check. Only @rtk-resurveyors is tagged. Survey completed / close opens an explicit group-only dashboard confirmation; closure mentions its actor in the same thread and asks them to set RTK Status to Active manually. Unclaimed surveys have no completion countdown.
 
 The two active cloud jobs run hourly. Monitoring does not require the dashboard or a user's computer to remain open. Source latency, failed runs, and approval failures can delay messages.
 
 ## Source and deployment
 
-This handoff captures **published Site version 86**, source commit `024574ff23bec7e1b9c5af860509b997de17efb1`, checked on November 10, 2026. [Snapshot provenance](docs/site-source-snapshot.json) records the original file hashes. Two copied operational guides are corrected to match the current behavior; application code is unchanged.
+This handoff captures **published Site version 87**, source commit `055c21de1cafcd0f48d0c32f0441a20f0fbf98da`, checked on November 13, 2026. [Snapshot provenance](docs/site-source-snapshot.json) records the original file hashes. Two copied operational guides are corrected to match the current behavior; application code is unchanged.
 
 GitHub is a source/review handoff. A GitHub push does not publish the live Site, transfer Site ownership, copy runtime data, or transfer cloud jobs. Use the supported Sites workflow for the existing project, as described in the runbook.
 

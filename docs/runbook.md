@@ -100,3 +100,12 @@ Automatic lowered-position Slack messages are disabled; requests, NTRIP code rel
 ## Version 84: visible workflow and action attribution
 
 The request area now displays the latest workflow phase, trusted NTRIP confirmer, recorded survey volunteer, Dallas-time timestamp and original Slack thread link. A signed-in read-only projection excludes lock codes and synthetic test surveys. New requests supersede old summaries; stale positions, withheld codes and uncertain releases remain explicit. Claim links remain group-restricted and require confirmation. Successful code replies include a verified-confirmer mention in a separate section while the code stays plain text; no extra reply is created and existing cleanup applies to that reply. Persistent request status retains the original confirmer on retries. Survey-claim notices already mention the verified volunteer. This does not add survey completion/closure. See site/docs/workflow-status.md.
+
+
+## Complete a survey and inspect its deadline
+
+The completion follow-up is due 24 hours after the first saved claim and is sent on the next successful hourly monitor run. Unclaimed cycles have no completion countdown. Retrying a claim does not move the deadline; pending legacy claims use the later of their saved due time and claimed_at + 24 hours. Closed cycles are excluded.
+
+Use Survey completed / close in the Slack follow-up or Complete survey in the dashboard workflow card. The signed-in dashboard verifies current @rtk-resurveyors membership and requires explicit confirmation. Any current member can close it, including someone other than the volunteer. The bot mentions the closer in the original request/code thread and asks them to set RTK Status to Active; this remains a manual change. Claim notices remind the volunteer to set Surveying in progress when starting work.
+
+Closure is saved once before Slack delivery. A definitive Slack access rejection lets only the same closer retry after access is fixed. Uncertain delivery remains closed and must be inspected without reposting. Failed button updates do not resend a successful closure notice. See [implementation and recovery boundaries](../site/docs/survey-completion.md). Migration 0014 only adds nullable audit/delivery columns. Never clear state or replay a claim to fix a deadline.

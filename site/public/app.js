@@ -1065,7 +1065,8 @@ function workflowStatus(site) {
   const when = item.updatedAt ? new Date(item.updatedAt).toLocaleString('en-US', {timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}) : '';
   const thread = /^\d+\.\d+$/.test(item.parentTs || '') ? '<a class="slack-request-link workflow-thread" href="https://flyzipline.enterprise.slack.com/archives/C0C4DH5MTHB/p' + escapeHtml(item.parentTs.replace('.','')) + '" target="_blank" rel="noopener noreferrer">' + slackLogo() + '<span>Open workflow thread</span></a>' : '';
   const claim = item.surveyId && !item.volunteerSlackId && canConfirmNtrip ? '<a class="workflow-survey-link" href="https://walmart-dds-towers.zipline.chatgpt.site/?surveyClaim=' + encodeURIComponent(item.surveyId) + '" target="_top">I’ll do this survey</a>' : '';
-  return '<div class="tower-workflow"><span class="workflow-heading">Latest workflow</span><span class="workflow-badge workflow-' + tone + '">' + escapeHtml(item.label) + '</span>' + (item.detail ? '<small class="workflow-detail">' + escapeHtml(item.detail) + '</small>' : '') + volunteer + (when ? '<small class="workflow-time">' + escapeHtml(when) + '</small>' : '') + claim + thread + '</div>';
+  const complete = item.surveyId && !item.completedAt && canConfirmNtrip ? '<a class="workflow-survey-link" href="https://walmart-dds-towers.zipline.chatgpt.site/?surveyComplete=' + encodeURIComponent(item.surveyId) + '" target="_top">Complete survey</a>' : '';
+  return '<div class="tower-workflow"><span class="workflow-heading">Latest workflow</span><span class="workflow-badge workflow-' + tone + '">' + escapeHtml(item.label) + '</span>' + (item.detail ? '<small class="workflow-detail">' + escapeHtml(item.detail) + '</small>' : '') + volunteer + (when ? '<small class="workflow-time">' + escapeHtml(when) + '</small>' : '') + claim + complete + thread + '</div>';
 }
 
 function loweringControls(site) {
@@ -1317,7 +1318,7 @@ $('#dashboard-info-dialog').addEventListener('click', event => {
 // Slack links only open this panel. Ownership changes require explicit POST confirmation.
 let surveyClaimBusy = false;
 let linkedSurvey = null;
-const linkedSurveyId = workflowQueryValue('surveyClaim');
+const linkedSurveyId = workflowQueryValue('surveyClaim') || workflowQueryValue('surveyComplete');
 async function refreshLinkedSurvey() {
   if (!linkedSurveyId || surveyClaimBusy) return;
   let panel = document.getElementById('survey-linked-claim');
@@ -1329,15 +1330,20 @@ async function refreshLinkedSurvey() {
     linkedSurvey = await request('/api/survey-claims?id=' + encodeURIComponent(linkedSurveyId));
     const item = linkedSurvey;
     const owner = item.claimedName || item.claimedSlackId || 'another volunteer';
-    const claimButton = item.isResurveyor && (item.canClaim || (item.isMine && item.noticeState === 'retryable'));
+    const claimButton = !item.completedAt && item.isResurveyor && (item.canClaim || (item.isMine && item.noticeState === 'retryable'));
     panel.innerHTML = `<h2>RTK survey · ${escapeHtml(item.towerId)}</h2><p>${escapeHtml(item.siteName)}</p><p>${item.claimedAt ? 'Survey volunteer: ' + escapeHtml(owner) + (item.isMine ? ' (you)' : '') : item.accessError ? 'Survey access could not be verified: ' + escapeHtml(item.accessError) : !item.isResurveyor ? 'Only current @rtk-resurveyors members can volunteer for this survey.' : 'Can you take this survey? Confirm below to volunteer.'}</p><p>${item.testOnly ? "THIS IS A TEST. No real tower, survey, or work order is involved." : "The MX shift lead still needs to create and assign the Zerp work order and share its link in the Slack thread."}</p>${item.isMine && ['sending','uncertain','retryable'].includes(item.noticeState) ? '<p>Your claim is reserved. Slack notification is ' + escapeHtml(item.noticeState) + '. Check the thread before proceeding.</p>' : ''}<div class="lowering-request-actions">${claimButton ? '<button type="button" class="lowering-request-button" id="survey-claim-confirm">' + (item.canClaim ? 'I’ll do this survey' : 'Retry Slack notification') + '</button>' : ''}<a class="slack-request-link" href="${escapeHtml(item.slackUrl)}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View survey thread</span></a></div>`;
+    if(item.completedAt) {
+      panel.innerHTML='<h2>Survey completed / closed · '+escapeHtml(item.towerId)+'</h2><p>'+escapeHtml(item.siteName)+'</p><p>Closed by '+escapeHtml(item.completedName||'an RTK resurveyor')+'.</p><p>'+ (item.testOnly?'THIS IS A TEST. No real status change is required.':'Please change this tower’s RTK Status to Active on the dashboard. Survey closure does not change RTK status automatically.') +'</p><a class="slack-request-link" href="'+escapeHtml(item.slackUrl)+'" target="_blank" rel="noopener noreferrer">'+slackLogo()+'<span>View survey thread</span></a>';
+      if(item.completionNoticeState!=='sent')panel.innerHTML+='<p>Survey closure is saved. Slack notification is '+escapeHtml(item.completionNoticeState||'unconfirmed')+'. Check the thread before retrying.</p>';
+    }
+    if(item.isResurveyor && (item.canComplete || (item.completedIsMine && item.completionNoticeState==='retryable')))panel.innerHTML+='<button type="button" class="lowering-request-button survey-complete-button" id="survey-complete-confirm">'+(item.completedAt?'Retry completion notice':'Survey completed / close')+'</button>';
   } catch(error) { linkedSurvey=null; panel.innerHTML='<h2>RTK survey</h2><p>'+escapeHtml(error.message)+'</p>'; }
 }
 document.addEventListener('click', async event => {
   if (!event.target.closest('#survey-claim-confirm') || !linkedSurvey || surveyClaimBusy) return;
   const item = linkedSurvey;
   const dialog=document.createElement('dialog');dialog.className='ntrip-confirm-dialog';dialog.setAttribute('aria-label','Take this RTK survey');
-  dialog.innerHTML=`<form method="dialog"><h2>Take this RTK survey?</h2><p>${escapeHtml(item.towerId)}<br>${escapeHtml(item.siteName)}</p><p>${item.testOnly ? "THIS IS A TEST. Confirming mentions you only in the test thread. No real work order is needed." : "This records you as the volunteer and mentions you in the Slack thread. An MX shift lead must still create and assign your work order."}</p><div class="ntrip-dialog-actions"><button value="cancel" autofocus>Go back</button><button value="confirm">Confirm — I’ll do the survey</button></div></form>`;
+  dialog.innerHTML=`<form method="dialog"><h2>Take this RTK survey?</h2><p>${escapeHtml(item.towerId)}<br>${escapeHtml(item.siteName)}</p><p>${item.testOnly ? "THIS IS A TEST. Confirming mentions you only in the test thread. No real work order is needed." : "This records you as the volunteer and mentions you in the Slack thread. An MX shift lead must still create and assign your work order. When starting the survey, set RTK Status to Surveying in progress."}</p><div class="ntrip-dialog-actions"><button value="cancel" autofocus>Go back</button><button value="confirm">Confirm — I’ll do the survey</button></div></form>`;
   document.body.append(dialog);dialog.showModal();
   const yes=await new Promise(resolve=>dialog.addEventListener('close',()=>{const confirmed=dialog.returnValue==='confirm';dialog.remove();resolve(confirmed)},{once:true}));
   if(!yes)return;
@@ -1348,3 +1354,16 @@ document.addEventListener('click', async event => {
 });
 void refreshLinkedSurvey();
 setInterval(()=>{if(!document.hidden)void refreshLinkedSurvey();},30000);
+
+
+// A Slack completion URL is read-only until this explicit signed-in confirmation.
+document.addEventListener('click',async event=>{
+  if(!event.target.closest('#survey-complete-confirm') || !linkedSurvey || surveyClaimBusy || !linkedSurvey.isResurveyor)return;
+  const item=linkedSurvey;const dialog=document.createElement('dialog');dialog.className='ntrip-confirm-dialog';dialog.setAttribute('aria-label','Complete this RTK survey');
+  dialog.innerHTML='<form method="dialog"><h2>Complete and close this survey?</h2><p>'+escapeHtml(item.towerId)+'<br>'+escapeHtml(item.siteName)+'</p><p>'+(item.testOnly?'THIS IS A TEST. No real survey or status change is required.':'Confirm only if the RTK survey is complete. The bot will mention you in the original Slack thread. You must still set RTK Status to Active on the dashboard.')+'</p><div class="ntrip-dialog-actions"><button value="cancel" autofocus>Go back</button><button value="confirm">Confirm — survey completed</button></div></form>';
+  document.body.append(dialog);dialog.showModal();const yes=await new Promise(resolve=>dialog.addEventListener('close',()=>{const accepted=dialog.returnValue==='confirm';dialog.remove();resolve(accepted)},{once:true}));if(!yes)return;
+  surveyClaimBusy=true;
+  try{const result=await request('/api/survey-claims',{method:'POST',body:JSON.stringify({id:item.id,confirm:true,action:'complete'})});showToast(result.warning||'Survey closed. Please set RTK Status to Active.',Boolean(result.warning));}
+  catch(error){showToast(error.message,true);}
+  finally{surveyClaimBusy=false;await refreshLinkedSurvey();await refreshNtripRequests();render();}
+});

@@ -1,7 +1,7 @@
 {
-  "capturedOn": "2026-11-12",
-  "publishedVersion": 86,
-  "sourceCommit": "024574ff23bec7e1b9c5af860509b997de17efb1",
+  "capturedOn": "2026-11-13",
+  "publishedVersion": 87,
+  "sourceCommit": "055c21de1cafcd0f48d0c32f0441a20f0fbf98da",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -54,7 +54,7 @@
     },
     {
       "path": "app/api/survey-claims/route.ts",
-      "sha256": "a8dbdb8d0c28b036089d05231d3c7b5f5356eee97dd6c85f729e61564bcc4d28"
+      "sha256": "33201a8a7cf760bfb1dfeac1541e722ea5eded504465e8fa18061dae4c72bf8d"
     },
     {
       "path": "app/api/survey-claims/test/route.ts",
@@ -370,7 +370,7 @@
     },
     {
       "path": "db/schema.ts",
-      "sha256": "2f6ea20ddd5ca01b2155b546a0e41a865471b0b028b7808877739197aaa0f30d"
+      "sha256": "39c327d418bec9df9c3c7442689c8e143504d725a9eb7f85e89a331e32cac564"
     },
     {
       "path": "docs/cloud-tower-monitor.md",
@@ -398,7 +398,7 @@
     },
     {
       "path": "docs/survey-claims.md",
-      "sha256": "7b19df66c3db171d342e595cff19cb4141d4245a4daff883ada70cd20b0b362d"
+      "sha256": "6e174e354abe0dbc21596fe89283ee1c66ad1fd3c8063ba23deb90ffdcf77412"
     },
     {
       "path": "docs/tower-cycle-threads.md",
@@ -466,7 +466,7 @@
     },
     {
       "path": "drizzle/meta/_journal.json",
-      "sha256": "9d056ba95416c40e38315e60014342b1bb0dfd974a5e59ea17be7ec4b6ba1208"
+      "sha256": "f26cd06a7f0619973f315bd7d07e4d6cb273de610bb5f692edb31586d1557fcd"
     },
     {
       "path": "drizzle/meta/0000_snapshot.json",
@@ -586,7 +586,7 @@
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "1a7b4db00fde7172372eff82ff3d1589a346170f0829cd784dff43c3a6670bfb"
+      "sha256": "da1348bfceba00fd7acda0a71704b36e8a895012ad0638d54161e24528364d1a"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -630,11 +630,11 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "ff6a3553a1775c45bc7e6c963632c6c2bba1ce1d6376eb39107ab8b927436a8e"
+      "sha256": "c773a0dfcff736b7a6f5687cccd6fd82992113b97bd7958e7ff98eadde3fdfaf"
     },
     {
       "path": "public/dashboard.html",
-      "sha256": "7dee13e9ecdef63ca2e0bea895fa81db299a40beb8f2b60d2ba68929c311c349"
+      "sha256": "cbdc1c517fc3558cfba781eb625fa5c5d229f7b171c3936e8555b7cb2701b14e"
     },
     {
       "path": "public/favicon.svg",
@@ -726,7 +726,7 @@
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "116b75f3a3d529320e3f1b9333353600cbb8accb3d81b954ab8e98a809cf12e9"
+      "sha256": "b6934499d7b8f631a202f1898ce04d9b54cdf17c9c4974a57fe9712547f6795e"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",
@@ -758,7 +758,19 @@
     },
     {
       "path": "docs/workflow-status.md",
-      "sha256": "e06bf1f3cd510a0b103ca5ce9726148071261e4fe5398877e46e3f140beee7ce"
+      "sha256": "387320a4961e94a84ad7aa545114f80fe84d8b9e2fea08d82c413d47481d11bd"
+    },
+    {
+      "path": "docs/survey-completion.md",
+      "sha256": "e2bfe7125a4533c1cf1b8e3795ffead11f0aa2fc80f520c289de679ea774dbd6"
+    },
+    {
+      "path": "drizzle/0014_survey_completion.sql",
+      "sha256": "5840c87612d9c13c82e7396ad8db71bd7410abe96d7b50606c87d806315435eb"
+    },
+    {
+      "path": "drizzle/meta/0014_snapshot.json",
+      "sha256": "752c7b082e3e1b82639cafface22fc6a7231df4eefa966b8d25612d1010e2569"
     }
   ],
   "documentationCorrections": [

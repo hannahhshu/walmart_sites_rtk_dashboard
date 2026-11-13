@@ -37,7 +37,7 @@ async function slack(method: "chat.postMessage" | "chat.update" | "chat.delete" 
   return result;
 }
 
-async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL, confirmationActorId?: string, codeRequesterId?: string, codeRequesterName?: string) {
+async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL, confirmationActorId?: string, codeRequesterId?: string, codeRequesterName?: string, completionId?: string) {
   if (!KNOWN_CHANNELS.has(channelId)) throw new Error("Invalid Slack destination.");
   if (confirmationActorId && !/^[UW][A-Z0-9]{8,}$/.test(confirmationActorId)) throw new Error("Invalid confirmation actor.");
   if (codeRequesterId && !/^[UW][A-Z0-9]{8,}$/.test(codeRequesterId)) throw new Error("Invalid requester ID.");
@@ -51,6 +51,7 @@ async function post(text: string, parentTs?: string, allowMentions = false, conf
         {type: "button", text: {type: "plain_text", text: "Confirm NTRIP disabled"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
         {type: "button", text: {type: "plain_text", text: "Cancel request"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
       ]}] : []),
+      ...(completionId ? [{type:"actions",elements:[{type:"button",text:{type:"plain_text",text:"Survey completed / close"},url:`https://walmart-dds-towers.zipline.chatgpt.site/?surveyComplete=${encodeURIComponent(completionId)}`}]}] : []),
       ...(surveyId ? [{type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "I’ll do this survey"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?surveyClaim=${encodeURIComponent(surveyId)}`}]}] : [])],
     ...(parentTs ? { thread_ts: parentTs, reply_broadcast: false } : {}),
   });
@@ -306,7 +307,7 @@ export async function sendRaisedSurveyReminder(towerId: string, siteName: string
 // Called under the monitor's existing lease, independent of current tower position.
 export async function sendDueSurveyFollowups() {
   const db = database();
-  const rows = await db.prepare("SELECT id,tower_id,site_name,parent_ts,channel_id,claimed_slack_id,reminded_at FROM tower_survey_followups WHERE followup_ts IS NULL AND id NOT LIKE 'test-survey:%' AND due_at <= ? ORDER BY due_at LIMIT 50")
+  const rows = await db.prepare("SELECT id,tower_id,site_name,parent_ts,channel_id,claimed_slack_id,reminded_at FROM tower_survey_followups WHERE followup_ts IS NULL AND completed_at IS NULL AND claimed_at IS NOT NULL AND id NOT LIKE 'test-survey:%' AND MAX(due_at,claimed_at + 86400000) <= ? ORDER BY due_at LIMIT 50")
     .bind(Date.now()).all<{ id: string; tower_id: string; site_name: string; parent_ts: string; channel_id:string; claimed_slack_id:string|null;reminded_at:number }>();
   let sent = 0;
   for (const row of rows.results) {
@@ -320,7 +321,7 @@ export async function sendDueSurveyFollowups() {
       }
     }
     const recipient = RESURVEYORS;
-    const ts = await post(`${recipient} Survey completion follow-up: it has been at least 24 hours since the RTK survey reminder for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm in this thread whether the survey is complete. If it is still pending, please share the status.`, row.channel_id === CHANNEL ? row.parent_ts : undefined, true);
+    const ts = await post(`${recipient} Survey completion follow-up: it has been at least 24 hours since this RTK survey was claimed for tower ${row.tower_id.replace('p2-tower-', '')} at ${site}. Please confirm completion with “Survey completed / close” below. If the survey is still pending, please share the status in this thread.`, row.channel_id === CHANNEL ? row.parent_ts : undefined, true, undefined, undefined, CHANNEL, undefined, undefined, undefined, row.id);
     await db.prepare("UPDATE tower_survey_followups SET followup_ts = ? WHERE id = ?")
       .bind(ts, row.id).run();
     sent++;
@@ -329,9 +330,9 @@ export async function sendDueSurveyFollowups() {
 }
 
 export async function surveyFollowupStatus() {
-  const row = await database().prepare("SELECT COUNT(*) AS pending, MIN(due_at) AS next_due FROM tower_survey_followups WHERE followup_ts IS NULL AND id NOT LIKE 'test-survey:%'")
+  const row = await database().prepare("SELECT COUNT(*) AS pending, MIN(MAX(due_at,claimed_at + 86400000)) AS next_due FROM tower_survey_followups WHERE followup_ts IS NULL AND completed_at IS NULL AND claimed_at IS NOT NULL AND id NOT LIKE 'test-survey:%'")
     .first<{ pending: number; next_due: number | null }>();
-  return { pending: row?.pending || 0, nextDueAt: row?.next_due || null, delayHours: 24, cadence: "hourly" };
+  return { pending: row?.pending || 0, nextDueAt: row?.next_due || null, delayHours: 24, startsFrom: "survey-claim", cadence: "hourly" };
 }
 
 export async function cleanupExpiredLockCodes() {
@@ -376,11 +377,11 @@ export async function cleanupExpiredLockCodes() {
 }
 
 // Survey volunteering is separate from NTRIP approval and Zerp assignment.
-type SurveyRow = {reminded_at:number;id:string; tower_id:string; site_name:string; parent_ts:string; reminder_ts:string; channel_id:string; reminder_text:string|null; claimed_by:string|null; claimed_name:string|null; claimed_slack_id:string|null; claimed_at:number|null; claim_notice_ts:string|null; claim_notice_state:string|null};
+type SurveyRow = {completed_by:string|null;completed_name:string|null;completed_slack_id:string|null;completed_at:number|null;completion_notice_ts:string|null;completion_notice_state:string|null;followup_ts:string|null;reminded_at:number;id:string; tower_id:string; site_name:string; parent_ts:string; reminder_ts:string; channel_id:string; reminder_text:string|null; claimed_by:string|null; claimed_name:string|null; claimed_slack_id:string|null; claimed_at:number|null; claim_notice_ts:string|null; claim_notice_state:string|null};
 function isSurveyTarget(row:SurveyRow) {
   return (row.id.startsWith("test-survey:") ? row.channel_id === TEST_CHANNEL : row.channel_id === CHANNEL) && /^\d+\.\d+$/.test(row.parent_ts) && /^\d+\.\d+$/.test(row.reminder_ts);
 }
-const SURVEY_COLUMNS = "reminded_at,id,tower_id,site_name,parent_ts,reminder_ts,channel_id,reminder_text,claimed_by,claimed_name,claimed_slack_id,claimed_at,claim_notice_ts,claim_notice_state";
+const SURVEY_COLUMNS = "completed_by,completed_name,completed_slack_id,completed_at,completion_notice_ts,completion_notice_state,followup_ts,reminded_at,id,tower_id,site_name,parent_ts,reminder_ts,channel_id,reminder_text,claimed_by,claimed_name,claimed_slack_id,claimed_at,claim_notice_ts,claim_notice_state";
 
 export async function getSurveyClaim(id:string, actorUserId:string) {
   const row = await database().prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>();
@@ -388,14 +389,15 @@ export async function getSurveyClaim(id:string, actorUserId:string) {
   const parentTs=row.id.startsWith("test-survey:") ? row.parent_ts : await canonicalSurveyParent(row.tower_id,row.parent_ts,row.id,row.reminded_at);
   return {testOnly:row.id.startsWith("test-survey:"), id:row.id, towerId:row.tower_id, siteName:row.site_name, claimedName:row.claimed_name,
     claimedSlackId:row.claimed_slack_id, claimedAt:row.claimed_at, isMine:row.claimed_by === actorUserId,
-    canClaim:!row.claimed_by, noticeState:row.claim_notice_state,
+    canClaim:!row.claimed_by && !row.completed_by, noticeState:row.claim_notice_state,
+    completedAt:row.completed_at,completedName:row.completed_name,completedSlackId:row.completed_slack_id,completionNoticeState:row.completion_notice_state,completedIsMine:row.completed_by===actorUserId,canComplete:!row.completed_by,
     slackUrl:`https://flyzipline.enterprise.slack.com/archives/${row.channel_id}/p${parentTs.replace('.', '')}`};
 }
 
 async function updateSurveyClaimMessage(row:SurveyRow) {
   if (!row.claimed_slack_id || !/^[UW][A-Z0-9]{8,}$/.test(row.claimed_slack_id)) throw new Error("Invalid survey owner.");
   const text = row.reminder_text || `RTK survey requested for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g, ' ')}.`;
-  const assigned = row.id.startsWith("test-survey:") ? `THIS IS A TEST — Survey volunteer: <@${row.claimed_slack_id}>. Do not create a real work order.` : `Survey volunteer: <@${row.claimed_slack_id}>. ${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Share the work-order link in this thread.`;
+  const assigned = row.id.startsWith("test-survey:") ? `THIS IS A TEST — Survey volunteer: <@${row.claimed_slack_id}>. Do not create a real work order.` : `Survey volunteer: <@${row.claimed_slack_id}>. ${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Share the work-order link in this thread. When starting the survey, set RTK Status to “Surveying in progress” on the dashboard.`;
   // Updating this exact bot reminder is idempotent; the claim action is removed.
   await slack("chat.update", {channel:row.channel_id, ts:row.reminder_ts, text:text+"\n\n"+assigned,
     blocks:[{type:"section",text:{type:"mrkdwn",text}}, {type:"context",elements:[{type:"mrkdwn",text:assigned}]}]});
@@ -411,10 +413,12 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
   if (!actorId || !/^[UW][A-Z0-9]{8,}$/.test(actor.slackId)) throw new Error("A verified Slack account is required to claim a survey.");
   let row = await db.prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id = ?`).bind(id).first<SurveyRow>();
   if (!row || !isSurveyTarget(row)) throw new Error("This survey is unavailable in the current Slack channel.");
+  if (row.completed_by)throw new Error("This survey has already been completed and closed.");
   if (row.claimed_by && row.claimed_by !== actorId) throw new Error("Someone has already claimed this survey. Check its Slack thread.");
   if (!row.claimed_by) {
-    const won = await db.prepare("UPDATE tower_survey_followups SET claimed_by = ?, claimed_name = ?, claimed_slack_id = ?, claimed_at = ?, claim_notice_state = 'sending' WHERE id = ? AND claimed_by IS NULL")
-      .bind(actorId, actor.displayName.replace(/[\r\n\x00-\x1f]/g,' ').slice(0,200), actor.slackId, Date.now(), id).run();
+    const claimedAt=Date.now();
+    const won = await db.prepare("UPDATE tower_survey_followups SET claimed_by = ?, claimed_name = ?, claimed_slack_id = ?, claimed_at = ?, due_at = ?, claim_notice_state = 'sending' WHERE id = ? AND claimed_by IS NULL AND completed_by IS NULL")
+      .bind(actorId, actor.displayName.replace(/[\r\n\x00-\x1f]/g,' ').slice(0,200), actor.slackId, claimedAt, claimedAt+24*60*60_000, id).run();
     if (won.meta.changes !== 1) throw new Error("This survey was just claimed. Refresh to see its owner.");
   } else if (row.claim_notice_state === 'sent') {
     try { await updateSurveyClaimMessage(row); return {claimed:true, alreadyClaimed:true}; }
@@ -435,7 +439,7 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
   }
   try {
     const site = row.site_name.replace(/[<>&\r\n]/g,' ');
-    const notice = row.id.startsWith("test-survey:") ? `THIS IS A TEST — <@${row.claimed_slack_id}> has volunteered for this synthetic survey. The claim and thread reply work; do not create a real work order or move a tower.` : `<@${row.claimed_slack_id}> has volunteered for the RTK survey of tower ${row.tower_id} at ${site}.\n\n${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Please share the work-order link in this thread.`;
+    const notice = row.id.startsWith("test-survey:") ? `THIS IS A TEST — <@${row.claimed_slack_id}> has volunteered for this synthetic survey. The claim and thread reply work; do not create a real work order or move a tower.` : `<@${row.claimed_slack_id}> has volunteered for the RTK survey of tower ${row.tower_id} at ${site}.\n\n${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Please share the work-order link in this thread.\n\n<@${row.claimed_slack_id}>, when starting the survey, set RTK Status to “Surveying in progress” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>.`;
     const ts = await post(notice,row.parent_ts,true,undefined,undefined,row.channel_id);
     await db.prepare("UPDATE tower_survey_followups SET claim_notice_ts = ?, claim_notice_state = 'sent' WHERE id = ?").bind(ts,id).run();
   } catch (error) {
@@ -445,6 +449,54 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
   }
   try { await updateSurveyClaimMessage(row); return {claimed:true}; }
   catch { return {claimed:true, warning:"Your claim is saved and posted in the thread. The reminder label could not be updated; use the thread reply."}; }
+}
+
+async function updateCompletedSurveyMessages(row:SurveyRow) {
+  const testOnly=row.id.startsWith("test-survey:");
+  const text=`${testOnly?"THIS IS A TEST — ":""}<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.${testOnly?" No equipment or status changes are needed.":" Please set this tower’s RTK Status to Active on the dashboard."}`;
+  for(const ts of new Set([row.reminder_ts,row.followup_ts].filter((ts):ts is string=>Boolean(ts)))) {
+    await slack("chat.update",{channel:row.channel_id,ts,text,blocks:[{type:"section",text:{type:"mrkdwn",text}}]});
+  }
+}
+
+export async function completeSurvey(id:string,actor:{userId:string;email:string;displayName:string;slackId:string}) {
+  const access=await ntripAccessStatus(actor.email);
+  if(access.error)throw new Error("Survey access could not be verified: "+access.error);
+  if(!access.allowed || !access.slackId)throw new Error("Only current @rtk-resurveyors members can complete a survey.");
+  if(!actor.userId || actor.slackId!==access.slackId)throw new Error("Survey identity does not match the verified Slack account.");
+  const db=database();let row=await db.prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id=?`).bind(id).first<SurveyRow>();
+  if(!row || !isSurveyTarget(row))throw new Error("This survey is unavailable in the current Slack channel.");
+  if(!row.completed_by && row.claim_notice_state==='sending')throw new Error("Survey claim notification is still in progress. Please retry shortly.");
+  if(row.completed_by) {
+    if(row.completion_notice_state==='sent') {
+      try{await updateCompletedSurveyMessages(row);return {completed:true,alreadyCompleted:true};}
+      catch{return {completed:true,alreadyCompleted:true,warning:"Survey closure is saved. Slack buttons could not be updated; the old links cannot close it again."};}
+    }
+    if(row.completed_by!==actor.userId || row.completion_notice_state!=='retryable')return {completed:true,alreadyCompleted:true,warning:"This survey is closed. Slack delivery is in progress or uncertain; check its thread before retrying."};
+    const retry=await db.prepare("UPDATE tower_survey_followups SET completion_notice_state='sending' WHERE id=? AND completed_by=? AND completion_notice_state='retryable'").bind(id,actor.userId).run();
+    if(retry.meta.changes!==1)throw new Error("Completion notification is already in progress.");
+  } else {
+    const won=await db.prepare("UPDATE tower_survey_followups SET completed_by=?,completed_name=?,completed_slack_id=?,completed_at=?,completion_notice_state='sending' WHERE id=? AND completed_by IS NULL")
+      .bind(actor.userId,actor.displayName.replace(/[\r\n\x00-\x1f]/g,' ').slice(0,200),actor.slackId,Date.now(),id).run();
+    if(won.meta.changes!==1)throw new Error("This survey was just closed. Refresh to see who completed it.");
+  }
+  row=(await db.prepare(`SELECT ${SURVEY_COLUMNS} FROM tower_survey_followups WHERE id=?`).bind(id).first<SurveyRow>())!;
+  if(!row.id.startsWith('test-survey:')) {
+    const canonical=await canonicalSurveyParent(row.tower_id,row.parent_ts,row.id,row.reminded_at);
+    if(canonical!==row.parent_ts){await db.prepare("UPDATE tower_survey_followups SET parent_ts=? WHERE id=?").bind(canonical,id).run();row.parent_ts=canonical;}
+  }
+  try {
+    const testOnly=row.id.startsWith('test-survey:');
+    const text=`${testOnly?"THIS IS A TEST — ":""}<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.\n\n${testOnly?"No real survey, work order or dashboard status change is required.":`<@${row.completed_slack_id}>, please change this tower’s RTK Status to “Active” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>. This tower’s RTK survey is complete.`}`;
+    const ts=await post(text,row.parent_ts,true,undefined,undefined,row.channel_id);
+    await db.prepare("UPDATE tower_survey_followups SET completion_notice_ts=?,completion_notice_state='sent' WHERE id=?").bind(ts,id).run();row.completion_notice_state='sent';
+  } catch(error) {
+    const definitive=error instanceof Error && /^Slack (invalid_auth|not_authed|missing_scope|not_in_channel|channel_not_found|token_revoked)\.$/.test(error.message);
+    await db.prepare("UPDATE tower_survey_followups SET completion_notice_state=? WHERE id=?").bind(definitive?'retryable':'uncertain',id).run();
+    return {completed:true,warning:definitive?"Survey closure is saved, but Slack rejected the notification. The same closer can retry after bot access is fixed.":"Survey closure is saved, but Slack delivery could not be confirmed. Check the thread; do not repost."};
+  }
+  try{await updateCompletedSurveyMessages(row);return {completed:true};}
+  catch{return {completed:true,warning:"Survey closure is saved and posted. Old Slack buttons could not be removed; their links cannot duplicate closure."};}
 }
 
 // Owner-triggered fixtures never enter the operational monitor or touch equipment.
@@ -478,7 +530,7 @@ export async function testSurveyClaim(requestId:string, action:"create"|"followu
 export async function towerWorkflowStatus() {
   const db=database();
   const approvals=await db.prepare("SELECT a.id,a.tower_id,a.parent_ts,a.created_at,a.status,a.confirmed_by,a.confirmed_at,t.lowered_at FROM tower_ntrip_approvals a LEFT JOIN tower_lowering_threads t ON t.parent_ts=a.parent_ts WHERE a.parent_ts=(SELECT b.parent_ts FROM tower_ntrip_approvals b WHERE b.tower_id=a.tower_id ORDER BY b.created_at DESC,b.parent_ts DESC LIMIT 1) ORDER BY a.created_at DESC LIMIT 200").all<{id:string;tower_id:string;parent_ts:string;created_at:number;status:string;confirmed_by:string|null;confirmed_at:number|null;lowered_at:number|null}>();
-  const surveys=await db.prepare("SELECT f.id,f.tower_id,f.parent_ts,f.reminded_at,f.claimed_name,f.claimed_slack_id,f.claimed_at,f.claim_notice_state,f.followup_ts FROM tower_survey_followups f WHERE f.id NOT LIKE 'test-survey:%' AND f.id=(SELECT b.id FROM tower_survey_followups b WHERE b.tower_id=f.tower_id AND b.id NOT LIKE 'test-survey:%' ORDER BY b.reminded_at DESC,b.id DESC LIMIT 1) ORDER BY f.reminded_at DESC LIMIT 200").all<{id:string;tower_id:string;parent_ts:string;reminded_at:number;claimed_name:string|null;claimed_slack_id:string|null;claimed_at:number|null;claim_notice_state:string|null;followup_ts:string|null}>();
+  const surveys=await db.prepare("SELECT f.id,f.tower_id,f.parent_ts,f.reminded_at,f.claimed_name,f.claimed_slack_id,f.claimed_at,f.claim_notice_state,f.followup_ts,f.completed_at,f.completed_name,f.completed_slack_id FROM tower_survey_followups f WHERE f.id NOT LIKE 'test-survey:%' AND f.id=(SELECT b.id FROM tower_survey_followups b WHERE b.tower_id=f.tower_id AND b.id NOT LIKE 'test-survey:%' ORDER BY b.reminded_at DESC,b.id DESC LIMIT 1) ORDER BY f.reminded_at DESC LIMIT 200").all<{id:string;tower_id:string;parent_ts:string;reminded_at:number;claimed_name:string|null;claimed_slack_id:string|null;claimed_at:number|null;claim_notice_state:string|null;followup_ts:string|null;completed_at:number|null;completed_name:string|null;completed_slack_id:string|null}>();
   const saved=await db.prepare("SELECT state_json FROM tower_alert_monitor WHERE id=1").first<{state_json:string}>();
   let observations:Record<string,{lowered:boolean;at:number;raisedAt:number|null}>={};try{observations=JSON.parse(saved?.state_json||"{}").towers||{}}catch{}
   const result:Record<string,object>={};
@@ -501,6 +553,7 @@ export async function towerWorkflowStatus() {
     const a=approvals.results.find(a=>a.tower_id===f.tower_id);
     if(a && a.created_at>f.reminded_at)continue;
     const parentTs=await canonicalSurveyParent(f.tower_id,f.parent_ts,f.id,f.reminded_at);
+    if(f.completed_at){result[f.tower_id]={requestId:a?.id||null,label:"Survey completed / closed",tone:"confirmed",detail:(f.completed_name||"An RTK resurveyor")+" closed the survey · set RTK Status to Active",parentTs,updatedAt:f.completed_at,completedAt:f.completed_at};continue;}
     result[f.tower_id]={requestId:a?.id||null,label:f.claimed_at?"Survey claimed":"Needs resurvey",tone:f.claimed_at?"assigned":"waiting",
       detail:f.claimed_at ? (f.claimed_name||"A resurveyor")+" volunteered · MX work order still required" : "Waiting for an RTK resurveyor to volunteer",
       volunteerSlackId:f.claimed_slack_id||null,surveyId:f.id,parentTs,updatedAt:f.claimed_at||f.reminded_at,

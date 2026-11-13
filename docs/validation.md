@@ -70,3 +70,8 @@ All 68 affected request-workflow tests passed, including distinct requester/conf
 ## Version 86 verification (November 12, 2026)
 
 All 68 affected request/claim tests passed, including verified Dallas MX leads group mention, named survey assignee, same-thread delivery and unchanged group-only completion follow-up. TypeScript, whitespace checks, supported build and handoff snapshot checks passed. No live survey claims, Slack test posts, code releases or monitor-state mutations were used for verification. Mark Truty was added to the existing Slack group and its seven-member count was confirmed.
+
+
+## Version 87 verification (November 13, 2026)
+
+All 102 tests, TypeScript, JavaScript syntax, whitespace checks and the supported production build passed. New tests cover the full 24-hour interval after claiming, no countdown before a claim, legacy early-deadline protection, unchanged deadlines on retry, strict group membership and trusted identity, same-thread closure by a different group member, concurrent closure and delivery failures. Synthetic browser checks verified the member confirmation dialog, hidden viewer actions and completed-cycle display. No real survey was claimed or closed, no real RTK status was changed, and no live Slack test post or observation submission was used.
