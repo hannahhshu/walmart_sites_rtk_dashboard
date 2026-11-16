@@ -4,7 +4,7 @@
 
 - The current hosted app is in `site/`. Root-level `server.js`, `snowflake.js`, `public/`, and `data/` are the legacy local prototype. Do not change the legacy app unless specifically requested.
 - Read `docs/handoff.md`, `docs/architecture.md`, and the relevant section of `docs/runbook.md` before implementation. Use their file map instead of asking the user to reconstruct prior chats.
-- The checked-in snapshot is Site version 88. Before a live change, use Sites to locate and open the current published source. Reconcile newer production changes; this GitHub snapshot is not automatically synchronized.
+- The checked-in snapshot is Site version 89. Before a live change, use Sites to locate and open the current published source. Reconcile newer production changes; this GitHub snapshot is not automatically synchronized.
 
 ## Preserve behavior and boundaries
 

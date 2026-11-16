@@ -80,3 +80,8 @@ All 102 tests, TypeScript, JavaScript syntax, whitespace checks and the supporte
 ## Version 88 verification (November 16, 2026)
 
 All 102 source tests passed, then all 76 affected request/workflow tests passed with additional assertions for the green-check completion label and absent table workflow cards. TypeScript, JavaScript syntax, whitespace checks and the supported build passed. The header link and Slack logo were verified in a local static browser preview. No real request or survey was changed and no live Slack message was sent during validation.
+
+
+## Version 89 verification (November 16, 2026)
+
+All 108 source tests, TypeScript, JavaScript syntax, whitespace checks and the supported production build passed. The health SQL executed read-only in Snowflake and returned 22 Walmart metadata groups with station identity, packet counts, explicit legacy health and timestamps. NOC cloud source was inspected at d7a2bbf5ae4fa472d65b588387be07f7953afa15 to confirm its 1 message/second minute-bucket rule and two-minute backoff. Synthetic browser preview verified all four health states. New tests cover stale/future/missing readings, duplicate/missing mapping, legacy identity, invalid results, packet threshold, escaping and unchanged lowering checks. No operational Slack messages, station configuration changes or real approvals were used.

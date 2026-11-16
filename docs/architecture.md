@@ -113,3 +113,8 @@ The request area now displays the latest workflow phase, trusted NTRIP confirmer
 ## Version 88 display changes
 
 The table no longer renders Latest workflow cards, while backend workflow tracking and the linked approval/survey panels remain available. The header provides a Slack-logo channel link beside How to use. Completion replies and idempotent completed-message updates include ✅ Survey completed in the existing cycle thread. No database, timer, scope or authorization changes are required.
+
+
+## Informational health source
+
+POST /api/rtk-health separately reads station metadata and archived RTCM3/status-event telemetry through the existing request-scoped Snowflake connector. Exact Walmart store suffixes connect sites; the UI shows site stations without inferring a physical tower-to-station assignment. Complete-minute Zipline packet health uses the NOC >=60 messages/minute rule, a two-minute backoff and archive watermark. Legacy events use explicit health plus UUID matching. The column has no effect on lowering authorization. Missing, invalid and delayed data cannot become Healthy. See [health definitions and provenance](../site/docs/rtk-health.md).

@@ -114,3 +114,8 @@ Closure is saved once before Slack delivery. A definitive Slack access rejection
 ## Version 88 display changes
 
 The table workflow cards have been removed. Pending NTRIP confirmations, cancellations and request-thread links remain in the lowering column. Survey claim/completion links from Slack still open their authenticated dashboard panels. Completed survey messages carry a green-check completion label; historical closed threads are not bulk edited. Join Slack channel beside How to use links to the existing alerts channel and does not grant channel access.
+
+
+## Read measured RTK health
+
+Site RTK Health (30m) refreshes with the dashboard and every five visible minutes; displayed freshness is aged every 30 seconds. It lists both site stations and observation times. Use Verify in NOC for the live source of truth. A Stale badge can reflect Snowflake export lag, not necessarily an unhealthy station. Unavailable can mean missing/ambiguous configuration, missing telemetry or source access failure; do not replace it with manual Active status. RTK Status remains an independent operator field. This column does not change request or confirmation eligibility. See [source rules](../site/docs/rtk-health.md).

@@ -1,7 +1,7 @@
 {
   "capturedOn": "2026-11-16",
-  "publishedVersion": 88,
-  "sourceCommit": "a8ff2ac7cfe01a9e2ba000bdb74b21a5512a7fae",
+  "publishedVersion": 89,
+  "sourceCommit": "a00aec66d06ae884d3a6b57c21aaec0424f20d06",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -630,11 +630,11 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "0980e03ce291b2c3fa9aa58f1f9166c391049331a9284fb383b550f6473cddf1"
+      "sha256": "c10b7c7ffa33f5da36543a0b7b3240356e4cb28b0816076dac84504e982efd90"
     },
     {
       "path": "public/dashboard.html",
-      "sha256": "ae52a5e6af90f7aefafb93a87a9142d54e1b7d46717870eb36a2e9dfc178ca3f"
+      "sha256": "8449e42b3669ee6afc06a1874b7ebcbdf8f128978331c0ca2a238cb719569bc5"
     },
     {
       "path": "public/favicon.svg",
@@ -650,7 +650,7 @@
     },
     {
       "path": "public/styles.css",
-      "sha256": "9370742aab46d241c7f05d3f8d94b10becc132f73ae3aa916a6fb56b9c0f863a"
+      "sha256": "9c9899c726db74124f158a03819433517d48fba4be7926eb94e47aad57aedd69"
     },
     {
       "path": "public/window.svg",
@@ -771,6 +771,22 @@
     {
       "path": "drizzle/meta/0014_snapshot.json",
       "sha256": "752c7b082e3e1b82639cafface22fc6a7231df4eefa966b8d25612d1010e2569"
+    },
+    {
+      "path": "app/api/rtk-health/route.ts",
+      "sha256": "add3db9b98a1deedd893e6553a0ce7c189043925a0939a943a7b9237a45bf95a"
+    },
+    {
+      "path": "docs/rtk-health.md",
+      "sha256": "8eb1f67cdd0e006c0f9ccd84d971a90e7f71e4afa68bd7210c94af4c1bcbda6a"
+    },
+    {
+      "path": "lib/rtk-health.ts",
+      "sha256": "4bf9c583d8a9039f7657ada7c1f16f118ffc39c3dfef64fc64ec25176b1d71af"
+    },
+    {
+      "path": "test/rtk-health.test.mjs",
+      "sha256": "77e735792ee440e1f1fad5288f9d36c0bbfcd86e89b4e0091406f57cde4d2597"
     }
   ],
   "documentationCorrections": [

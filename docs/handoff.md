@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 16, 2026**, at Sites version **88**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 16, 2026**, at Sites version **89**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -164,3 +164,8 @@ The follow-up is due 24 hours after the first saved claim, with pending legacy c
 ## Version 88: Slack completion check and simplified dashboard
 
 New completion replies and completed survey reminder/follow-up labels show ✅ Survey completed in the original cycle thread. No extra Slack post or reaction permission is introduced. The dashboard table no longer shows Latest workflow cards; pending request actions and Slack links remain. A Slack-logo Join Slack channel link sits beside How to use and opens the existing private alerts channel without changing membership. Group-only closure, the claim-based 24-hour timer, state and schedules are unchanged.
+
+
+## Version 89: informational RTK health
+
+Site RTK Health (30m) lists configured station IDs and measured Healthy / Unhealthy / Stale / Unavailable states with Dallas-time observations. It uses Snowflake telemetry and the inspected NOC packet-rate threshold, not the live NOC API. Healthy means the latest complete usable observation is healthy and no older than 30 minutes, not continuous health for 30 minutes. Archive lag and unknown identities remain explicit. The user requested display only: lowering eligibility, approvals, surveys, schedules and saved state are unchanged. See [RTK health](../site/docs/rtk-health.md).

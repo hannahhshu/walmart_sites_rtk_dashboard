@@ -10,7 +10,7 @@ const sitesBody = $('#sites-body');
 const filterPanel = $('.filter-panel');
 const sitesPanel = $('.sites-panel');
 const STATUS_CHOICES = ['Active', 'In progress', 'Down'];
-const COLUMNS = [{ id: 'site', label: 'Site Name' }, { id: 'tower', label: 'Tower ID' }, { id: 'dock', label: 'Dock ID' }, { id: 'zip', label: 'ZIP ID' }, { id: 'rtk-ip', label: 'RTK Local IP' }, { id: 'switch', label: 'Network Switch' }, { id: 'status', label: 'RTK Status' }, { id: 'raised', label: 'Tower Position' }, { id: 'lock', label: 'Lock Code' }];
+const COLUMNS = [{ id: 'site', label: 'Site Name' }, { id: 'tower', label: 'Tower ID' }, { id: 'dock', label: 'Dock ID' }, { id: 'zip', label: 'ZIP ID' }, { id: 'rtk-ip', label: 'RTK Local IP' }, { id: 'switch', label: 'Network Switch' }, { id: 'status', label: 'RTK Status' }, { id: 'health', label: 'Site RTK Health (30m)' }, { id: 'raised', label: 'Tower Position' }, { id: 'lock', label: 'Lock Code' }];
 COLUMNS.push({ id: 'lowering-request', label: 'Lowering Request' });
 const RTK_LOCAL_IP_BY_TOWER = Object.freeze({
   'p2-tower-265': '192.168.217.79',
@@ -51,6 +51,9 @@ const RTK_LOCAL_IP_BY_TOWER = Object.freeze({
   'p2-tower-129': '192.168.101.86',
 });
 let sites = [];
+let rtkHealthByStore = {};
+let rtkHealthError = null;
+let rtkHealthLoading = false;
 let refreshInProgress = false;
 let canEditDashboard = false;
 let canManageEditorAccess = false;
@@ -486,6 +489,7 @@ function render() {
       ${towerDetailCell('rtk-ip', 'RTK Local IP', rtkLocalIpDisplay)}
       ${towerDetailCell('switch', 'Network Switch', networkSwitches)}
       ${towerDetailCell('status', 'RTK Status', `<div class="unit-status-list">${statusControls}</div>${alert ? '<span class="zip-flag">Not active</span>' : ''}`)}
+      ${towerDetailCell('health', 'Site RTK Health (30m)', rtkHealthCell(site))}
       ${towerDetailCell('raised', 'Tower Position', positionControlForTower(site))}
       ${towerDetailCell('lock', 'Lock Code', lockControl)}
       ${towerDetailCell('lowering-request', 'Lowering Request', loweringControls(site))}
@@ -502,6 +506,29 @@ function render() {
     ? 'No sites or units match these filters. Try editing a filter or clear all to see every result.'
     : 'Site and tower records will appear here when the site data source is connected. No sites can be created from this dashboard.');
 }
+
+
+function healthStateAt(station, now = Date.now()) {
+  if (!['Healthy','Unhealthy','Stale','Unavailable'].includes(station?.state)) return 'Unavailable';
+  if (['Healthy','Unhealthy'].includes(station.state) && (!Number.isFinite(station.observedAt) || !Number.isFinite(station.lastSeenAt) || now-station.observedAt>30*60000 || now-station.lastSeenAt>30*60000 || station.observedAt>now+5000 || station.lastSeenAt>now+5000)) return 'Stale';
+  return station.state;
+}
+function rtkHealthCell(site) {
+  const store=String(site.siteName||'').match(/\/Walmart-(\d{4})$/i)?.[1];
+  const item=rtkHealthByStore[store];
+  if(!item || !Array.isArray(item.stations) || !item.stations.length) return '<div class="rtk-health" data-health-store="' + escapeHtml(store || '') + '"><span class="health-badge health-unavailable">Unavailable</span><small>'+escapeHtml(rtkHealthLoading?'Checking health…':rtkHealthError||'Both station mappings are not available.')+'</small><a href="https://fleet-apps.platform.flyzipline.com/app/network-operations-center?moduleId=rtk-health" target="_blank" rel="noopener noreferrer">Verify in NOC ↗</a></div>';
+  const state=item.state==='Unavailable'?'Unavailable':item.stations.some(s=>healthStateAt(s)==='Unavailable')?'Unavailable':item.stations.some(s=>healthStateAt(s)==='Stale')?'Stale':item.stations.some(s=>healthStateAt(s)==='Unhealthy')?'Unhealthy':'Healthy';
+  return '<div class="rtk-health" data-health-store="' + escapeHtml(store || '') + '"><span class="health-badge health-'+state.toLowerCase()+'">'+state+'</span><small>Stations at this site</small>'+(item.state==='Unavailable'?'<small>'+escapeHtml(item.detail)+'</small>':'')+item.stations.map(station=>'<div class="health-station" title="'+escapeHtml(station.detail)+'"><strong>'+escapeHtml(station.kind)+' · '+escapeHtml(station.id)+'</strong><span>'+healthStateAt(station)+'</span><small>'+(station.observedAt?'Observed: '+escapeHtml(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(station.observedAt))):'No observation')+'</small></div>').join('')+'<small>Snowflake archive · Healthy requires evidence within 30m.</small><a href="https://fleet-apps.platform.flyzipline.com/app/network-operations-center?moduleId=rtk-health" target="_blank" rel="noopener noreferrer">Verify in NOC ↗</a></div>';
+}
+async function refreshRtkHealth() {
+  if(rtkHealthLoading)return;
+  rtkHealthLoading=true;rtkHealthByStore={};rtkHealthError=null;
+  try {const result=await request('/api/rtk-health',{method:'POST'});rtkHealthByStore=result.healthByStore||{};}
+  catch {rtkHealthByStore={};rtkHealthError='Health source unavailable. Verify in NOC.';}
+  finally{rtkHealthLoading=false;render();}
+}
+setInterval(()=>{if(!document.hidden && sites.length)void refreshRtkHealth();},5*60*1000);
+setInterval(()=>{if(!document.hidden)document.querySelectorAll('td[data-column="health"]').forEach(cell=>{const store=cell.querySelector('[data-health-store]')?.dataset.healthStore;if(store)cell.innerHTML=rtkHealthCell({siteName:'/Walmart-'+store});});},30000);
 
 function renderActiveFilters(filters) {
   const labels = { site: 'Site Name', tower: 'Tower ID', dock: 'Dock ID', zip: 'ZIP ID', position: 'Tower Position' };
@@ -541,6 +568,7 @@ async function refresh() {
       request('/api/live-tower-overrides'),
       refreshNtripRequests(),
       refreshEditorAccess(),
+      refreshRtkHealth(),
     ]);
     canEditDashboard = liveTowerData.canEdit === true;
     await refreshLiveDockZips(savedSites, liveTowerData.overrides || {}, liveTowerData.rtkComputers || {});
