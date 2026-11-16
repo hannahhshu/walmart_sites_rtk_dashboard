@@ -90,3 +90,8 @@ All 108 source tests, TypeScript, JavaScript syntax, whitespace checks and the s
 ## Version 90 verification (November 16, 2026)
 
 All 108 tests, TypeScript, JavaScript syntax, whitespace checks and the supported build passed. Updated health tests verify that observations older than 30 minutes retain Healthy/Unhealthy while invalid/future/missing evidence remains Unavailable. No source observations, operational workflow state, lowering rules or Slack messages were changed.
+
+
+## Version 91 verification (November 16, 2026)
+
+All six health tests, TypeScript, JavaScript syntax, whitespace checks and the supported build passed. The rendering regression verifies that the cell’s only text is Healthy or Unhealthy for usable evidence, with Unavailable for missing data. No live requests, station changes or Slack posts were made.

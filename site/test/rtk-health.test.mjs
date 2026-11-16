@@ -32,6 +32,8 @@ test('browser keeps latest recorded health and escapes source text; lowering eli
  const ctx=vm.createContext({rtkHealthByStore:{},rtkHealthLoading:false,rtkHealthError:'<script>unsafe</script>',escapeHtml:v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),Intl,Date});vm.runInContext(fragment,ctx);
  assert.equal(ctx.healthStateAt(station({state:'Healthy'}),now+30*60000),'Healthy');
  const html=ctx.rtkHealthCell({siteName:'US/DFW/Anna/Walmart-6963'});assert.doesNotMatch(html,/<script>/);assert.match(html,/Unavailable/);
+ ctx.rtkHealthByStore['6963']={state:'Healthy',stations:[{state:'Healthy',kind:'Zipline 1',id:'hidden-id',detail:'hidden detail'}]};assert.equal(ctx.rtkHealthCell({siteName:'/Walmart-6963'}).replace(/<[^>]*>/g,''),'Healthy');
+ ctx.rtkHealthByStore['6963'].stations[0].state='Unhealthy';assert.equal(ctx.rtkHealthCell({siteName:'/Walmart-6963'}).replace(/<[^>]*>/g,''),'Unhealthy');
  const gate=source.slice(source.indexOf('function canRequestTowerLowering('),source.indexOf('function workflowStatus('));assert.doesNotMatch(gate,/rtkHealth|healthStateAt/);
  const route=fs.readFileSync(new URL('../app/api/tower-lowering-requests/route.ts',import.meta.url),'utf8');assert.doesNotMatch(route,/getRtkHealth|healthByStore/);
 });

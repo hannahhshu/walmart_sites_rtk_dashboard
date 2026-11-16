@@ -514,10 +514,10 @@ function healthStateAt(station) {
 function rtkHealthCell(site) {
   const store=String(site.siteName||'').match(/\/Walmart-(\d{4})$/i)?.[1];
   const item=rtkHealthByStore[store];
-  if(!item || !Array.isArray(item.stations) || !item.stations.length) return '<div class="rtk-health" data-health-store="' + escapeHtml(store || '') + '"><span class="health-badge health-unavailable">Unavailable</span><small>'+escapeHtml(rtkHealthLoading?'Checking health…':rtkHealthError||'Both station mappings are not available.')+'</small><a href="https://fleet-apps.platform.flyzipline.com/app/network-operations-center?moduleId=rtk-health" target="_blank" rel="noopener noreferrer">Verify in NOC ↗</a></div>';
-  const state=item.state==='Unavailable'?'Unavailable':item.stations.some(s=>healthStateAt(s)==='Unavailable')?'Unavailable':item.stations.some(s=>healthStateAt(s)==='Unhealthy')?'Unhealthy':'Healthy';
-  return '<div class="rtk-health" data-health-store="' + escapeHtml(store || '') + '"><span class="health-badge health-'+state.toLowerCase()+'">'+state+'</span><small>Stations at this site</small>'+(item.state==='Unavailable'?'<small>'+escapeHtml(item.detail)+'</small>':'')+item.stations.map(station=>'<div class="health-station" title="'+escapeHtml(station.detail)+'"><strong>'+escapeHtml(station.kind)+' · '+escapeHtml(station.id)+'</strong><span>'+healthStateAt(station)+'</span><small>'+(station.observedAt?'Observed: '+escapeHtml(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(station.observedAt))):'No observation')+'</small></div>').join('')+'<small>Latest available Snowflake reading.</small><a href="https://fleet-apps.platform.flyzipline.com/app/network-operations-center?moduleId=rtk-health" target="_blank" rel="noopener noreferrer">Verify in NOC ↗</a></div>';
+  const state=!item || !Array.isArray(item.stations) || !item.stations.length || item.state==='Unavailable' ? 'Unavailable' : item.stations.some(s=>healthStateAt(s)==='Unavailable') ? 'Unavailable' : item.stations.some(s=>healthStateAt(s)==='Unhealthy') ? 'Unhealthy' : 'Healthy';
+  return '<span class="health-badge health-'+state.toLowerCase()+'">'+state+'</span>';
 }
+
 async function refreshRtkHealth() {
   if(rtkHealthLoading)return;
   rtkHealthLoading=true;rtkHealthByStore={};rtkHealthError=null;

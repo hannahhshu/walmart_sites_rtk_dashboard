@@ -1,6 +1,6 @@
 # Maintainer handoff
 
-This handoff records the implemented state on **November 16, 2026**, at Sites version **90**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
+This handoff records the implemented state on **November 16, 2026**, at Sites version **91**. Start in `site/`; the repository-root application is an older local prototype. Application files were exported from the exact published source commit, not copied from the root prototype or from uncommitted files.
 
 ## First session
 
@@ -174,3 +174,8 @@ Site RTK Health (30m) lists configured station IDs and measured Healthy / Unheal
 ## Version 90: latest recorded health
 
 At the user’s request, the health column no longer applies a 30-minute age cutoff or shows Stale. It displays Healthy or Unhealthy from the latest usable archive evidence, with observation times and source label retained. Unavailable remains for missing, invalid or unverifiable data. The existing three-hour query horizon, NOC packet-rate calculation, permissions and lowering eligibility are unchanged.
+
+
+## Version 91: health badge only
+
+The health table cell now contains only its aggregate Healthy or Unhealthy badge. Unavailable remains for unverifiable evidence. Station details, timestamps, explanation and the NOC link were removed from the cell at the user’s request. Backend evidence and health rules are unchanged.

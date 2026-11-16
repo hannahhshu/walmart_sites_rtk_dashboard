@@ -118,3 +118,6 @@ The table no longer renders Latest workflow cards, while backend workflow tracki
 ## Informational health source
 
 POST /api/rtk-health separately reads station metadata and archived RTCM3/status-event telemetry through the existing request-scoped Snowflake connector. Exact Walmart store suffixes connect sites; the UI shows site stations without inferring a physical tower-to-station assignment. Complete-minute Zipline packet health uses the NOC >=60 messages/minute rule, a two-minute backoff and archive watermark. Legacy events use explicit health plus UUID matching. The column has no effect on lowering authorization. Missing or invalid evidence cannot become Healthy. Version 90 removes the age-only Stale classification; older usable archive readings retain their recorded health and visible observation time. See [health definitions and provenance](../site/docs/rtk-health.md).
+
+
+Version 91 simplifies the health cell to an aggregate badge only. The backend still retains station identities and observation times; health calculation, refresh, permissions and lowering rules are unchanged.
