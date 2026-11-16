@@ -75,3 +75,8 @@ All 68 affected request/claim tests passed, including verified Dallas MX leads g
 ## Version 87 verification (November 13, 2026)
 
 All 102 tests, TypeScript, JavaScript syntax, whitespace checks and the supported production build passed. New tests cover the full 24-hour interval after claiming, no countdown before a claim, legacy early-deadline protection, unchanged deadlines on retry, strict group membership and trusted identity, same-thread closure by a different group member, concurrent closure and delivery failures. Synthetic browser checks verified the member confirmation dialog, hidden viewer actions and completed-cycle display. No real survey was claimed or closed, no real RTK status was changed, and no live Slack test post or observation submission was used.
+
+
+## Version 88 verification (November 16, 2026)
+
+All 102 source tests passed, then all 76 affected request/workflow tests passed with additional assertions for the green-check completion label and absent table workflow cards. TypeScript, JavaScript syntax, whitespace checks and the supported build passed. The header link and Slack logo were verified in a local static browser preview. No real request or survey was changed and no live Slack message was sent during validation.

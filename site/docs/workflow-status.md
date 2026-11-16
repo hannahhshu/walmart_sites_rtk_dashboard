@@ -11,3 +11,7 @@ Survey claiming sends the verified volunteer mention into the same thread. The d
 ## Code-reply wording update
 
 New code replies begin with a verified requester mention (escaped saved name if no match), then the plain-text tower/site code, the sentence “This lock-code message will be removed in 3–4 hours”, and the verified confirmer mention. This is a wording change; expiry remains due after three hours and handled by the next successful hourly cleanup. Failures can still delay actual deletion. No extra message is posted or replayed.
+
+## Simplified dashboard
+
+The table no longer renders Latest workflow cards. Pending lowering requests retain their confirmation, cancellation and Slack links. Linked Slack approval and survey pages remain available, and backend workflow tracking is preserved. The header includes a Slack logo and Join Slack channel link beside How to use.

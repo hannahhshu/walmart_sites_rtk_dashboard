@@ -314,7 +314,7 @@ test('lowering request UI keeps an explained disabled button for non-Active stat
  assert.match(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
  context.pendingUnits.clear();assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
  site.units[0].status='Down';context.ntripRequests.push({towerId:body.towerId,parentTs:'1700000000.000001',requester:'Viewer',createdAt:0,status:'pending',canCancel:true});
- const html=context.loweringControls(site);assert.match(html,/class="lowering-request-button"[^>]*disabled/);assert.match(html,/Confirm NTRIP disabled/);assert.match(html,/Cancel request/);
+ const html=context.loweringControls(site);assert.match(html,/class="lowering-request-button"[^>]*disabled/);assert.match(html,/Confirm NTRIP disabled/);assert.match(html,/Cancel request/);assert.doesNotMatch(html,/tower-workflow|Latest workflow/);
 });
 
 test('UI checks every sibling even when a table filter hides it and waits for status saves',()=>{
@@ -773,7 +773,7 @@ test('any current resurveyor closes once in the original thread; RTK status stay
   const row=await surveyFixture(h);await h.claim(surveyRequest(row.id));h.code();h.db.prepare("UPDATE tower_overrides SET rtk_status='In progress'").run();h.advance(24*60*60_000);await h.sendDueSurveyFollowups();const before=h.calls.length;
   h.signInAs('gio.baena@flyzipline.com');const response=await h.claim(completeRequest(row.id));assert.equal(response.status,200);assert.equal((await response.json()).completed,true);
   const stored=h.db.prepare('SELECT * FROM tower_survey_followups').get();assert.equal(stored.completed_by,'id:gio.baena@flyzipline.com');assert.equal(stored.completed_slack_id,'U0AS8CQSE02');assert.equal(stored.completion_notice_state,'sent');
-  const posts=h.calls.slice(before).filter(c=>c.method==='chat.postMessage');assert.equal(posts.length,1);assert.equal(posts[0].payload.thread_ts,row.parent_ts);assert.match(posts[0].payload.text,/<@U0AS8CQSE02> completed and closed/);assert.match(posts[0].payload.text,/RTK Status to “Active”/);
+  const posts=h.calls.slice(before).filter(c=>c.method==='chat.postMessage');assert.equal(posts.length,1);assert.equal(posts[0].payload.thread_ts,row.parent_ts);assert.match(posts[0].payload.text,/✅ \*Survey completed\*/);assert.match(posts[0].payload.text,/<@U0AS8CQSE02> completed and closed/);assert.match(posts[0].payload.text,/RTK Status to “Active”/);
   assert.equal(h.calls.slice(before).filter(c=>c.method==='chat.update').length,2);for(const c of h.calls.slice(before).filter(c=>c.method==='chat.update'))assert.equal(c.payload.blocks.some(b=>b.type==='actions'),false);
   assert.equal(h.db.prepare('SELECT rtk_status FROM tower_overrides').get().rtk_status,'In progress');assert.equal((await h.towerWorkflowStatus())[body.towerId].label,'Survey completed / closed');
   const read=await(await h.readClaim(new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id)))).json();assert.equal(read.canComplete,false);assert.equal(read.canClaim,false);assert.equal(read.completedName,'Dashboard Viewer');

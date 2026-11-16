@@ -453,7 +453,7 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
 
 async function updateCompletedSurveyMessages(row:SurveyRow) {
   const testOnly=row.id.startsWith("test-survey:");
-  const text=`${testOnly?"THIS IS A TEST — ":""}<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.${testOnly?" No equipment or status changes are needed.":" Please set this tower’s RTK Status to Active on the dashboard."}`;
+  const text=`${testOnly?"THIS IS A TEST — ":""}✅ *Survey completed*\n\n<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.${testOnly?" No equipment or status changes are needed.":" Please set this tower’s RTK Status to Active on the dashboard."}`;
   for(const ts of new Set([row.reminder_ts,row.followup_ts].filter((ts):ts is string=>Boolean(ts)))) {
     await slack("chat.update",{channel:row.channel_id,ts,text,blocks:[{type:"section",text:{type:"mrkdwn",text}}]});
   }
@@ -487,7 +487,7 @@ export async function completeSurvey(id:string,actor:{userId:string;email:string
   }
   try {
     const testOnly=row.id.startsWith('test-survey:');
-    const text=`${testOnly?"THIS IS A TEST — ":""}<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.\n\n${testOnly?"No real survey, work order or dashboard status change is required.":`<@${row.completed_slack_id}>, please change this tower’s RTK Status to “Active” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>. This tower’s RTK survey is complete.`}`;
+    const text=`${testOnly?"THIS IS A TEST — ":""}✅ *Survey completed*\n\n<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.\n\n${testOnly?"No real survey, work order or dashboard status change is required.":`<@${row.completed_slack_id}>, please change this tower’s RTK Status to “Active” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>. This tower’s RTK survey is complete.`}`;
     const ts=await post(text,row.parent_ts,true,undefined,undefined,row.channel_id);
     await db.prepare("UPDATE tower_survey_followups SET completion_notice_ts=?,completion_notice_state='sent' WHERE id=?").bind(ts,id).run();row.completion_notice_state='sent';
   } catch(error) {

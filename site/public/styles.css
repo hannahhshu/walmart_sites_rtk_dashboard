@@ -612,3 +612,7 @@ html[data-theme=dark] .table-wrap tbody tr.site-group-start td{border-top-color:
 .workflow-volunteer,.workflow-survey-link{font-size:11px;font-weight:600;color:#6746bd;text-decoration:none}.workflow-survey-link{padding:6px 9px;border:1px solid #cfc1f5;border-radius:7px}.workflow-thread{font-size:11px!important;margin-top:2px!important}
 .tower-workflow-empty{background:transparent;padding:8px}.tower-workflow-empty .muted-text{font-size:11px}
 html[data-theme=dark] .tower-workflow{background:#24212c;border-color:#41394e}html[data-theme=dark] .workflow-heading,html[data-theme=dark] .workflow-detail,html[data-theme=dark] .workflow-time{color:#bdb5cc}html[data-theme=dark] .workflow-volunteer,html[data-theme=dark] .workflow-survey-link{color:#c4afff}
+
+.dashboard-slack-link{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+.dashboard-slack-link:hover{background:var(--surface-raised)}
+.dashboard-slack-link:focus-visible{outline:2px solid var(--brand);outline-offset:3px}

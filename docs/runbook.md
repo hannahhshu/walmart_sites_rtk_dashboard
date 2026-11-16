@@ -106,6 +106,11 @@ The request area now displays the latest workflow phase, trusted NTRIP confirmer
 
 The completion follow-up is due 24 hours after the first saved claim and is sent on the next successful hourly monitor run. Unclaimed cycles have no completion countdown. Retrying a claim does not move the deadline; pending legacy claims use the later of their saved due time and claimed_at + 24 hours. Closed cycles are excluded.
 
-Use Survey completed / close in the Slack follow-up or Complete survey in the dashboard workflow card. The signed-in dashboard verifies current @rtk-resurveyors membership and requires explicit confirmation. Any current member can close it, including someone other than the volunteer. The bot mentions the closer in the original request/code thread and asks them to set RTK Status to Active; this remains a manual change. Claim notices remind the volunteer to set Surveying in progress when starting work.
+Use Survey completed / close in the Slack follow-up or the exact saved surveyComplete dashboard link. The signed-in dashboard verifies current @rtk-resurveyors membership and requires explicit confirmation. Any current member can close it, including someone other than the volunteer. The bot mentions the closer in the original request/code thread and asks them to set RTK Status to Active; this remains a manual change. Claim notices remind the volunteer to set Surveying in progress when starting work.
 
 Closure is saved once before Slack delivery. A definitive Slack access rejection lets only the same closer retry after access is fixed. Uncertain delivery remains closed and must be inspected without reposting. Failed button updates do not resend a successful closure notice. See [implementation and recovery boundaries](../site/docs/survey-completion.md). Migration 0014 only adds nullable audit/delivery columns. Never clear state or replay a claim to fix a deadline.
+
+
+## Version 88 display changes
+
+The table workflow cards have been removed. Pending NTRIP confirmations, cancellations and request-thread links remain in the lowering column. Survey claim/completion links from Slack still open their authenticated dashboard panels. Completed survey messages carry a green-check completion label; historical closed threads are not bulk edited. Join Slack channel beside How to use links to the existing alerts channel and does not grant channel access.

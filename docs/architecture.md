@@ -108,3 +108,8 @@ Automatic lowered-position Slack messages are disabled; requests, NTRIP code rel
 ## Version 84: visible workflow and action attribution
 
 The request area now displays the latest workflow phase, trusted NTRIP confirmer, recorded survey volunteer, Dallas-time timestamp and original Slack thread link. A signed-in read-only projection excludes lock codes and synthetic test surveys. New requests supersede old summaries; stale positions, withheld codes and uncertain releases remain explicit. Claim links remain group-restricted and require confirmation. Successful code replies include a verified-confirmer mention in a separate section while the code stays plain text; no extra reply is created and existing cleanup applies to that reply. Persistent request status retains the original confirmer on retries. Survey-claim notices already mention the verified volunteer. This does not add survey completion/closure. See site/docs/workflow-status.md.
+
+
+## Version 88 display changes
+
+The table no longer renders Latest workflow cards, while backend workflow tracking and the linked approval/survey panels remain available. The header provides a Slack-logo channel link beside How to use. Completion replies and idempotent completed-message updates include ✅ Survey completed in the existing cycle thread. No database, timer, scope or authorization changes are required.

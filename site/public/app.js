@@ -1059,14 +1059,14 @@ function canRequestTowerLowering(site) {
 
 function workflowStatus(site) {
   const item = typeof towerWorkflows === 'undefined' ? null : towerWorkflows[site.towerId];
-  if (!item) return '<div class="tower-workflow tower-workflow-empty"><span class="workflow-heading">Latest workflow</span><span class="muted-text">' + (typeof workflowLoaded !== 'undefined' && workflowLoaded ? 'No request or survey recorded' : 'Workflow status unavailable') + '</span></div>';
+  if (!item) return '<div class="tower-workflow tower-workflow-empty"><span class="muted-text">' + (typeof workflowLoaded !== 'undefined' && workflowLoaded ? 'No request or survey recorded' : 'Workflow status unavailable') + '</span></div>';
   const tone = ['waiting','confirmed','assigned','attention'].includes(item.tone) ? item.tone : 'waiting';
   const volunteer = /^[UW][A-Z0-9]{8,}$/.test(item.volunteerSlackId || '') ? '<a class="workflow-volunteer" href="https://app.slack.com/team/' + escapeHtml(item.volunteerSlackId) + '" target="_blank" rel="noopener noreferrer">View volunteer in Slack ↗</a>' : '';
   const when = item.updatedAt ? new Date(item.updatedAt).toLocaleString('en-US', {timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}) : '';
   const thread = /^\d+\.\d+$/.test(item.parentTs || '') ? '<a class="slack-request-link workflow-thread" href="https://flyzipline.enterprise.slack.com/archives/C0C4DH5MTHB/p' + escapeHtml(item.parentTs.replace('.','')) + '" target="_blank" rel="noopener noreferrer">' + slackLogo() + '<span>Open workflow thread</span></a>' : '';
   const claim = item.surveyId && !item.volunteerSlackId && canConfirmNtrip ? '<a class="workflow-survey-link" href="https://walmart-dds-towers.zipline.chatgpt.site/?surveyClaim=' + encodeURIComponent(item.surveyId) + '" target="_top">I’ll do this survey</a>' : '';
   const complete = item.surveyId && !item.completedAt && canConfirmNtrip ? '<a class="workflow-survey-link" href="https://walmart-dds-towers.zipline.chatgpt.site/?surveyComplete=' + encodeURIComponent(item.surveyId) + '" target="_top">Complete survey</a>' : '';
-  return '<div class="tower-workflow"><span class="workflow-heading">Latest workflow</span><span class="workflow-badge workflow-' + tone + '">' + escapeHtml(item.label) + '</span>' + (item.detail ? '<small class="workflow-detail">' + escapeHtml(item.detail) + '</small>' : '') + volunteer + (when ? '<small class="workflow-time">' + escapeHtml(when) + '</small>' : '') + claim + complete + thread + '</div>';
+  return '<div class="tower-workflow"><span class="workflow-badge workflow-' + tone + '">' + escapeHtml(item.label) + '</span>' + (item.detail ? '<small class="workflow-detail">' + escapeHtml(item.detail) + '</small>' : '') + volunteer + (when ? '<small class="workflow-time">' + escapeHtml(when) + '</small>' : '') + claim + complete + thread + '</div>';
 }
 
 function loweringControls(site) {
@@ -1074,7 +1074,7 @@ function loweringControls(site) {
   const eligible = canRequestTowerLowering(site);
   const sending = pendingLoweringRequests.has(site.towerId);
   const requestButton = `<button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${!eligible || sending ? 'disabled' : ''}>${sending ? 'Sending…' : eligible ? 'Request Tower Lowering' : 'Cannot request lowering'}</button><span class="muted-text">${eligible ? 'Code held for NTRIP confirmation' : 'All RTK towers at this site must be Active.'}</span>`;
-  return `<div class="lowering-request-placeholder">${workflowStatus(site)}${requestButton}${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a class="slack-request-link" href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View in Slack</span><span class="slack-link-arrow" aria-hidden="true">↗</span></a></div>`).join('')}</div>`;
+  return `<div class="lowering-request-placeholder">${requestButton}${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a class="slack-request-link" href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View in Slack</span><span class="slack-link-arrow" aria-hidden="true">↗</span></a></div>`).join('')}</div>`;
 }
 
 function slackLogo() {
