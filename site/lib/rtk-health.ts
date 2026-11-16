@@ -52,10 +52,9 @@ CROSS JOIN watermark w LEFT JOIN packet_stats p ON p.ID=s.ID AND s.KIND<>'Legacy
 LEFT JOIN legacy l ON l.CAS=s.ID AND s.KIND='Legacy'
 GROUP BY m.STORE,m.MAPPING_COUNT ORDER BY m.STORE LIMIT 1000`;
 
-export type HealthState = 'Healthy'|'Unhealthy'|'Stale'|'Unavailable';
+export type HealthState = 'Healthy'|'Unhealthy'|'Unavailable';
 export type StationHealth = {kind:string;id:string;state:HealthState;observedAt:number|null;lastSeenAt:number|null;packets:number|null;detail:string};
 export type SiteHealth = {state:HealthState;stations:StationHealth[];detail:string;checkedAt:number};
-export const MAX_HEALTH_AGE_MS=30*60_000;
 const finiteTime=(v:unknown):v is number=>typeof v==='number' && Number.isFinite(v) && v>0;
 export function decodeRtkHealth(envelope:unknown,now=Date.now()):Record<string,SiteHealth> {
  const e=envelope as {isError?:boolean;content?:{type?:string;text?:string}[]};
@@ -73,14 +72,13 @@ export function decodeRtkHealth(envelope:unknown,now=Date.now()):Record<string,S
    let state:HealthState='Unavailable',detail='No usable station telemetry.';
    if(x.identityMatches!==true){detail='Station identity is missing or does not match the configured UUID.';}
    else if(observedAt===null||observedAt>now+5000||lastSeenAt===null||lastSeenAt>now+5000){detail='No complete observation is available.';}
-   else if(now-observedAt>MAX_HEALTH_AGE_MS||now-lastSeenAt>MAX_HEALTH_AGE_MS){state='Stale';detail='Latest available evidence is older than 30 minutes.';}
    else if(typeof x.healthy==='boolean' && (x.kind==='Legacy'||(Number.isSafeInteger(x.packets)&&x.packets>=0&&x.healthy===(x.packets>=60)))){state=x.healthy?'Healthy':'Unhealthy';detail=x.kind==='Legacy'?'Reported station health.':'Latest complete minute: '+x.packets+' correction messages (60 required).';}
    return {kind:x.kind,id:x.id,state,observedAt,lastSeenAt,packets:typeof x.packets==='number'?x.packets:null,detail};
   });
   const unique=new Set(stations.map(s=>s.id));
   const valid=String(row[1])==='1'&&stations.length>=2&&unique.size===stations.length;
-  const state:HealthState=!valid?'Unavailable':stations.some(s=>s.state==='Unavailable')?'Unavailable':stations.some(s=>s.state==='Stale')?'Stale':stations.some(s=>s.state==='Unhealthy')?'Unhealthy':'Healthy';
-  output[row[0]]={state,stations,checkedAt:now,detail:!valid?'Both RTK stations could not be identified uniquely.':state==='Healthy'?'Both stations have healthy observations within 30 minutes. This does not certify continuous health for the full 30 minutes.':'At least one station is '+state.toLowerCase()+'.'};
+  const state:HealthState=!valid?'Unavailable':stations.some(s=>s.state==='Unavailable')?'Unavailable':stations.some(s=>s.state==='Unhealthy')?'Unhealthy':'Healthy';
+  output[row[0]]={state,stations,checkedAt:now,detail:!valid?'Both RTK stations could not be identified uniquely.':state==='Healthy'?'Both stations’ latest available observations are healthy. These are archived readings, not a live-health guarantee.':'At least one station is '+state.toLowerCase()+'.'};
  }
  return output;
 }
