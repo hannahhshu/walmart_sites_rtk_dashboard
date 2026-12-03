@@ -1,5 +1,8 @@
 # Temporary Slack test routing
 
+Current operational overview: [manager guide](../../docs/MANAGER_HANDOFF.md). Some dated sections below describe superseded implementation decisions; use the manager guide and current code for roles, timers, lowering eligibility and active integrations.
+
+
 ## Normal delivery restored
 
 On November 5, at Hannah's request, the active CHANNEL was restored to the original private #walmart-rtk-survey-alerts (`C0C4DH5MTHB`) while Cloudflare access is pending. The test channel `C0CF79RJJCD` remains available with Hannah, Pavani and RTK Survery. The native interaction draft is preserved in the separate local `.sites-auto-refresh` checkout; it has not been enabled or included in this restoration. Resume from the current published source and reconcile that draft once Workers/Queues access is approved. Switch back to test routing before native-interaction testing.

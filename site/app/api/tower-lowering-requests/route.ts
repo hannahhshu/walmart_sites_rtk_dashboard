@@ -37,13 +37,6 @@ export async function POST(request: Request) {
     if (!env.DB) return json({ error: "Dashboard storage is not available." }, 503);
     const group = await getRtkSiteMembers(input.towerId);
     if (!group) return json({ error: "This tower is no longer in the current RTK tower directory. Refresh the dashboard." }, 409);
-    if (group.towerIds.length < 2) return json({ error: "At least two RTK towers must be identified at this site before requesting lowering." }, 409);
-    const { results } = await env.DB.prepare(`SELECT tower_id, rtk_status FROM tower_overrides WHERE tower_id IN (${group.towerIds.map(() => "?").join(",")})`)
-      .bind(...group.towerIds).all<{ tower_id: string; rtk_status: string | null }>();
-    // Towers without an override use the dashboard's existing Active default.
-    if (results.some(tower => (tower.rtk_status ?? "Active") !== "Active")) {
-      return json({ error: "All RTK towers at this site must be Active before requesting lowering. A tower is Not active or Surveying in progress. Refresh the dashboard to see the latest statuses." }, 409);
-    }
     const requester = user.displayName.replace(/[\r\n\x00-\x1f]/g, " ").slice(0, 200);
     // Use only the platform-authenticated email, never a client-supplied handle.
     const requesterId = await resolveRequesterSlackId(user.email);

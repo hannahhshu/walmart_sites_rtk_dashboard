@@ -3,7 +3,7 @@ import { connectorsForRequest } from "./connectors";
 import { connectorDiagnostics } from "./connector-context";
 import { TOWER_MONITOR_SQL } from "./tower-monitor-sql";
 import { requesterMentionStatus } from "./slack-requesters";
-import { recordTowerLoweringCycle, sendRaisedSurveyReminder, sendDueSurveyFollowups, surveyFollowupStatus } from "./slack-lock-codes";
+import { recordTowerLoweringCycle, sendRaisedSurveyReminder, sendDueSurveyFollowups, surveyFollowupStatus, cleanupExpiredLockCodes, lockCodeCleanupStatus } from "./slack-lock-codes";
 
 import { decodeObservations, advanceTower, reminderDue, loweredNoticeDue, towerNotificationText, FRESH, type Observation, type Tower } from "./tower-observations";
 type State = { towers: Record<string, Tower>; checkedAt: number; lastError: string | null; lastQueryId?: string; source?: string };
@@ -27,7 +27,13 @@ export async function submitTowerObservations(snowflakeResult: string) {
   }
   const payload = JSON.parse(snowflakeResult);
   const rows = decodeObservations(payload);
-  return checkTowerAlerts(rows, payload.query_id);
+  // Reuse the enabled hourly monitor for expired-code maintenance as well.
+  // Failure keeps the code-release safety gate closed but must not lose telemetry.
+  let cleanup: {healthy:boolean;deleted?:number;failed?:number;error?:string};
+  try { cleanup = await cleanupExpiredLockCodes(); }
+  catch(error) { cleanup = {healthy:false,error:error instanceof Error ? error.message : "Lock-code cleanup failed."}; }
+  const result = await checkTowerAlerts(rows, payload.query_id);
+  return {...result,lockCodeCleanup:cleanup};
 }
 
 function city(site: string) {
@@ -48,6 +54,7 @@ export async function monitorStatus() {
     lastError: s.lastError, lastQueryId: s.lastQueryId || null, source: s.source || null,
     delayMinutes: 30, freshnessLimitMinutes: FRESH / 60_000,
     surveyFollowups: await surveyFollowupStatus(),
+    lockCodeCleanup: await lockCodeCleanupStatus(),
     requesterMentions: await requesterMentionStatus(),
     staleTowers: Object.values(s.towers).filter(t => Date.now() - t.at > FRESH).length,
     connectorDiagnostics: connectorDiagnostics(),

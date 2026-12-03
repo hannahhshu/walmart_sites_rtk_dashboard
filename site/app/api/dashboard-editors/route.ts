@@ -7,7 +7,7 @@ const json = (body: object, status = 200) => Response.json(body, {status,headers
 export async function GET() {
   const user = await getChatGPTUser();
   if (!user) return json({error:"Sign in to the dashboard."},401);
-  if (!canManageDashboardEditors(user.email)) return json({canManage:false},403);
+  if (!await canManageDashboardEditors(user.email)) return json({canManage:false},403);
   return json({canManage:true, editors:await listDashboardEditors()});
 }
 
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (request.headers.get("origin") !== new URL(request.url).origin) return json({error:"Manage editor access from the dashboard."},403);
   const user = await getChatGPTUser();
   if (!user) return json({error:"Sign in to the dashboard."},401);
-  if (!canManageDashboardEditors(user.email)) return json({error:"You do not have permission to add editors."},403);
+  if (!await canManageDashboardEditors(user.email)) return json({error:"You do not have permission to add editors."},403);
   let input;
   try {
     const body = await request.text();

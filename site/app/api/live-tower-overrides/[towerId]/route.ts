@@ -3,8 +3,8 @@ import { getChatGPTUser } from "@/app/chatgpt-auth";
 import { hasDashboardEditAccess } from "@/lib/dashboard-editors";
 import { isIP } from "node:net";
 
-const ALLOWED_FIELDS = new Set(["lockCode", "networkSwitch", "rtkStatus", "rtkLocalIp"]);
-const VALID_RTK_STATUSES = new Set(["Active", "In progress", "Down"]);
+const ALLOWED_FIELDS = new Set(["lockCode", "networkSwitch", "rtkStatus", "rtkLocalIp", "ntripStatus", "surveyActivation"]);
+const VALID_RTK_STATUSES = new Set(["Active", "In progress", "Down", "Not active, survey completed"]);
 
 type RouteContext = { params: Promise<{ towerId: string }> };
 
@@ -55,13 +55,21 @@ export async function PATCH(request: Request, context: RouteContext) {
   const values = input as Record<string, unknown>;
   const fields = Object.keys(values);
   if (!fields.length || fields.some((field) => !ALLOWED_FIELDS.has(field))) {
-    return Response.json({ error: "Only lock code, network switch, RTK local IP, and RTK status can be edited." }, { status: 400 });
+    return Response.json({ error: "Only supported dashboard fields can be edited." }, { status: 400 });
   }
 
   let lockCode: string | null = null;
   let networkSwitch: string | null = null;
   let rtkStatus: string | null = null;
+  let ntripStatus: string | null = null;
   let rtkLocalIp: string | null = null;
+  let surveyActivation: string | null = null;
+  if (Object.hasOwn(values, "surveyActivation")) {
+    if (typeof values.surveyActivation !== "string" || !["Not recorded", "Survey completed / Not active", "Survey not completed / Active", "Survey not completed / Not active"].includes(values.surveyActivation)) {
+      return Response.json({ error: "Invalid survey / activation status." }, { status: 400 });
+    }
+    surveyActivation = values.surveyActivation;
+  }
   if (Object.hasOwn(values, "rtkLocalIp")) {
     if (typeof values.rtkLocalIp !== "string" || values.rtkLocalIp.length > 45 ||
         (values.rtkLocalIp.trim() !== "" && !isIP(values.rtkLocalIp.trim()))) {
@@ -88,14 +96,23 @@ export async function PATCH(request: Request, context: RouteContext) {
     rtkStatus = values.rtkStatus;
   }
 
+  if (Object.hasOwn(values, "ntripStatus")) {
+    if (typeof values.ntripStatus !== "string" || !["Enabled", "Disabled", "Not recorded"].includes(values.ntripStatus)) {
+      return Response.json({ error: "Invalid NTRIP status." }, { status: 400 });
+    }
+    ntripStatus = values.ntripStatus;
+  }
+
   await env.DB.prepare(`
-    INSERT INTO tower_overrides (tower_id, lock_code, network_switch, rtk_status, rtk_local_ip, updated_at)
-    VALUES (?1, ?2, ?3, ?4, ?8, CURRENT_TIMESTAMP)
+    INSERT INTO tower_overrides (tower_id, lock_code, network_switch, rtk_status, rtk_local_ip, ntrip_status, survey_activation, updated_at)
+    VALUES (?1, ?2, ?3, ?4, ?8, ?10, ?12, CURRENT_TIMESTAMP)
     ON CONFLICT(tower_id) DO UPDATE SET
       lock_code = CASE WHEN ?5 = 1 THEN excluded.lock_code ELSE tower_overrides.lock_code END,
       network_switch = CASE WHEN ?6 = 1 THEN excluded.network_switch ELSE tower_overrides.network_switch END,
       rtk_status = CASE WHEN ?7 = 1 THEN excluded.rtk_status ELSE tower_overrides.rtk_status END,
       rtk_local_ip = CASE WHEN ?9 = 1 THEN excluded.rtk_local_ip ELSE tower_overrides.rtk_local_ip END,
+      ntrip_status = CASE WHEN ?11 = 1 THEN excluded.ntrip_status ELSE tower_overrides.ntrip_status END,
+      survey_activation = CASE WHEN ?13 = 1 THEN excluded.survey_activation ELSE tower_overrides.survey_activation END,
       updated_at = CURRENT_TIMESTAMP
   `).bind(
     towerId,
@@ -107,6 +124,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     Object.hasOwn(values, "rtkStatus") ? 1 : 0,
     rtkLocalIp,
     Object.hasOwn(values, "rtkLocalIp") ? 1 : 0,
+    ntripStatus,
+    Object.hasOwn(values, "ntripStatus") ? 1 : 0,
+    surveyActivation,
+    Object.hasOwn(values, "surveyActivation") ? 1 : 0,
   ).run();
 
   return Response.json(

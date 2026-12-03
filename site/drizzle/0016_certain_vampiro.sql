@@ -1,0 +1,1 @@
+ALTER TABLE `dashboard_editor_grants` ADD `active` integer DEFAULT 0 NOT NULL;

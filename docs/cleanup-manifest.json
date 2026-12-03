@@ -1,0 +1,227 @@
+{
+  "date": "2026-12-03",
+  "removedTrackedPaths": [
+    ".env.example",
+    "data/rtk-towers.json",
+    "data/sites.json",
+    "data/tower-dock-zips.json",
+    "data/tower-site-info.json",
+    "docs/legacy-local-app.md",
+    "package-lock.json",
+    "public/app.js",
+    "public/index.html",
+    "public/styles.css",
+    "server.js",
+    "snowflake.js"
+  ],
+  "reason": "Obsolete local Express prototype and its fixture data; current application is in site/. Git history retains prior revisions.",
+  "retained": [
+    "All 18 applied migrations and Drizzle metadata",
+    "All application tests",
+    "Current source and runtime integration helpers",
+    "Optional Kafka implementation, clearly marked not deployed"
+  ],
+  "excludedFromExport": [
+    "Local environment files, secret values, production D1 data, screenshots, archive drafts, build output, node_modules, tool state"
+  ],
+  "removedLocalGeneratedDeploymentArchives": [
+    {
+      "file": ".sites-active-lowering-slack.tar.gz",
+      "bytes": 445334
+    },
+    {
+      "file": ".sites-active-lowering.tar.gz",
+      "bytes": 444992
+    },
+    {
+      "file": ".sites-aligned-position.tar.gz",
+      "bytes": 465969
+    },
+    {
+      "file": ".sites-clean-survey-copy.tar.gz",
+      "bytes": 463018
+    },
+    {
+      "file": ".sites-code-notice-layout.tar.gz",
+      "bytes": 464304
+    },
+    {
+      "file": ".sites-code-requester-wording.tar.gz",
+      "bytes": 457531
+    },
+    {
+      "file": ".sites-completed-label-header.tar.gz",
+      "bytes": 459294
+    },
+    {
+      "file": ".sites-completion-reaction.tar.gz",
+      "bytes": 463276
+    },
+    {
+      "file": ".sites-confirmed-ntrip-buttons.tar.gz",
+      "bytes": 455848
+    },
+    {
+      "file": ".sites-current-docks-final.tar.gz",
+      "bytes": 445754
+    },
+    {
+      "file": ".sites-current-docks.tar.gz",
+      "bytes": 445748
+    },
+    {
+      "file": ".sites-dallas-mx-mentions.tar.gz",
+      "bytes": 457755
+    },
+    {
+      "file": ".sites-disabled-lowering.tar.gz",
+      "bytes": 446511
+    },
+    {
+      "file": ".sites-empty-carrier-fix.tar.gz",
+      "bytes": 470326
+    },
+    {
+      "file": ".sites-ennis-ntrip-status.tar.gz",
+      "bytes": 464366
+    },
+    {
+      "file": ".sites-grafana-ready.tar.gz",
+      "bytes": 470210
+    },
+    {
+      "file": ".sites-group-only-editors.tar.gz",
+      "bytes": 463770
+    },
+    {
+      "file": ".sites-gsso-monitor-final.tar.gz",
+      "bytes": 445192
+    },
+    {
+      "file": ".sites-gsso-monitor.tar.gz",
+      "bytes": 444402
+    },
+    {
+      "file": ".sites-guide-details.tar.gz",
+      "bytes": 448971
+    },
+    {
+      "file": ".sites-health-badge-only.tar.gz",
+      "bytes": 463089
+    },
+    {
+      "file": ".sites-hide-tower-129.tar.gz",
+      "bytes": 464899
+    },
+    {
+      "file": ".sites-how-to-use.tar.gz",
+      "bytes": 447881
+    },
+    {
+      "file": ".sites-info-dialog.tar.gz",
+      "bytes": 447882
+    },
+    {
+      "file": ".sites-kafka-health-integration.tar.gz",
+      "bytes": 468173
+    },
+    {
+      "file": ".sites-latest-health.tar.gz",
+      "bytes": 463362
+    },
+    {
+      "file": ".sites-missing-station-mapping.tar.gz",
+      "bytes": 470328
+    },
+    {
+      "file": ".sites-ntrip-status-column.tar.gz",
+      "bytes": 464172
+    },
+    {
+      "file": ".sites-numeric-rtk-health.tar.gz",
+      "bytes": 466620
+    },
+    {
+      "file": ".sites-remove-ntrip-status.tar.gz",
+      "bytes": 465978
+    },
+    {
+      "file": ".sites-restore-add-editor.tar.gz",
+      "bytes": 464003
+    },
+    {
+      "file": ".sites-restore-original-channel.tar.gz",
+      "bytes": 448231
+    },
+    {
+      "file": ".sites-resurvey-cycle-threads.tar.gz",
+      "bytes": 445813
+    },
+    {
+      "file": ".sites-rtk-health-display.tar.gz",
+      "bytes": 463781
+    },
+    {
+      "file": ".sites-rtk-rate-health.tar.gz",
+      "bytes": 466389
+    },
+    {
+      "file": ".sites-rtk-save-race-fix.tar.gz",
+      "bytes": 464256
+    },
+    {
+      "file": ".sites-rtk-status-colors.tar.gz",
+      "bytes": 469034
+    },
+    {
+      "file": ".sites-rtk-status-update.tar.gz",
+      "bytes": 468980
+    },
+    {
+      "file": ".sites-short-lock-reply.tar.gz",
+      "bytes": 463195
+    },
+    {
+      "file": ".sites-silent-lowering.tar.gz",
+      "bytes": 456082
+    },
+    {
+      "file": ".sites-single-survey-claim.tar.gz",
+      "bytes": 465139
+    },
+    {
+      "file": ".sites-single-tower-health.tar.gz",
+      "bytes": 466705
+    },
+    {
+      "file": ".sites-sitewide-active.tar.gz",
+      "bytes": 446378
+    },
+    {
+      "file": ".sites-survey-activation-column.tar.gz",
+      "bytes": 469568
+    },
+    {
+      "file": ".sites-survey-activation-gate.tar.gz",
+      "bytes": 469752
+    },
+    {
+      "file": ".sites-survey-completion.tar.gz",
+      "bytes": 459767
+    },
+    {
+      "file": ".sites-test-channel.tar.gz",
+      "bytes": 449369
+    },
+    {
+      "file": ".sites-visible-workflow.tar.gz",
+      "bytes": 457377
+    },
+    {
+      "file": ".sites-workflow-recovery.tar.gz",
+      "bytes": 465587
+    }
+  ],
+  "retainedArchivesForFurtherReview": [],
+  "localCleanupBoundary": "Only verified build-output archives directly inside the original workspace were deleted. Source checkouts, unique drafts, zip files, secrets and original user documents were not recursively deleted."
+}

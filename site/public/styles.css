@@ -618,3 +618,18 @@ html[data-theme=dark] .tower-workflow{background:#24212c;border-color:#41394e}ht
 .dashboard-slack-link:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 
 .rtk-health{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;line-height:1.4}.rtk-health small{font-size:10px;color:var(--muted)}.health-badge{display:inline-block;border-radius:6px;padding:4px 7px;font-size:12px;font-weight:700}.health-healthy{background:#dcfce7;color:#166534}.health-unhealthy{background:#fee2e2;color:#991b1b}.health-unavailable{background:#e8e8ee;color:#52525b}.health-station{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--border);padding-top:5px;width:100%}.rtk-health a{color:var(--brand);font-weight:600}@media(min-width:761px){.table-wrap [data-column="site"]{width:10%}.table-wrap [data-column="tower"]{width:8%}.table-wrap [data-column="dock"]{width:7%}.table-wrap [data-column="zip"]{width:11%}.table-wrap [data-column="rtk-ip"]{width:9%}.table-wrap [data-column="switch"]{width:6%}.table-wrap [data-column="status"]{width:9%}.table-wrap [data-column="health"]{width:13%}.table-wrap [data-column="raised"]{width:8%}.table-wrap [data-column="lock"]{width:6%}.table-wrap [data-column="lowering-request"]{width:13%}}
+
+.ntrip-status-select{box-sizing:border-box;width:100%;max-width:160px;min-height:36px;border:1px solid var(--border);border-radius:7px;padding:6px 25px 6px 8px;background-color:var(--surface,#fff);color:var(--text);font:inherit;font-size:14px;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20'%3E%3Cpath d='m5 7 5 5 5-5' fill='none' stroke='%2377728c' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}.ntrip-status-select:disabled{opacity:.6;cursor:wait}.ntrip-status-select:focus-visible{outline:2px solid var(--brand);outline-offset:2px}@media(min-width:761px){.table-wrap [data-column="ntrip"]{width:9%}}
+
+.status-save-error{display:block;margin-top:7px;color:#b42318;font-size:12px;line-height:1.4}
+.health-disconnected{background:#ffedd5;color:#9a3412}
+
+.rtk-health .health-station{align-items:center;gap:4px}.rtk-health .health-station:first-child{border-top:0;padding-top:0}.health-station-name{font-size:12px;color:var(--muted)}.rtk-health small{font-size:11px}.rtk-health .health-badge{font-variant-numeric:tabular-nums}
+
+.survey-activation-control .status-trigger-label,.survey-activation-value{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4}.survey-activation-control .status-trigger{height:auto;min-height:42px}.survey-activation-menu .status-option{white-space:normal;line-height:1.4}.survey-activation-value{display:block;text-align:center}
+
+.dot-surveyed-inactive{background:#f28b91}html[data-theme=dark] .dot-surveyed-inactive{background:#fb7185}
+.table-wrap [data-column="status"] .status-trigger-label{white-space:normal;line-height:1.35}.table-wrap [data-column="status"] .status-trigger{height:auto;min-height:42px}
+
+.unit-status-list .dot-down,#status-filter-options .dot-down{background:#9f1239}
+html[data-theme=dark] .unit-status-list .dot-down,html[data-theme=dark] #status-filter-options .dot-down{background:#e11d48}

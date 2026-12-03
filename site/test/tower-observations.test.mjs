@@ -12,7 +12,7 @@ test('Slack timestamps use Dallas time with the correct daylight-saving label', 
   const lowered=towerNotificationText('lowered','p2-tower-72',state);
   assert.match(lowered,/9:40:51 AM CDT/); assert.match(lowered,/9:59:59 AM CDT/);
   const raised=towerNotificationText('raised','p2-tower-72',state);
-  assert.match(raised,/9:10:00 AM CDT/); assert.match(raised,/9:59:59 AM CDT/);
+  assert.match(raised,/Observed raised: Oct 22, 2026, 9:10:00 AM CDT/); assert.match(raised,/Observed lowered: Not recorded/);assert.doesNotMatch(raised,/at least|30 minutes|Snowflake/);
   assert.doesNotMatch(lowered+raised,/2026-10-22T|Z\./);
 });
 test('validates complete payload and rejects truncated, empty, invalid and future observations', () => {
@@ -85,4 +85,12 @@ test('stale and already-notified towers do not ping; long gaps establish a new b
   assert.equal(reminderDue({...state,notified:true},now),false);
   assert.equal(reminderDue({...state,at:now-FRESH-1},now),false);
   assert.equal(advanceTower(state,[observation(false,now)],now-7*60*60_000,now).raisedAt,null);
+});
+
+test('resurvey copy uses short locations and labels recorded lowering and raising as observations',()=>{
+ const state={site:'US/DFW/Kaufman/Walmart-4164',lowered:false,at:now+DELAY,raisedAt:now,notified:false,loweredNotifiedAt:now-60000,pendingLoweredAt:null};
+ const text=towerNotificationText('raised','p2-tower-101',state);
+ assert.match(text,/^Tower 101 at Kaufman RTK needs to be resurveyed\./);assert.match(text,/Observed lowered: Oct 21, 2026, 1:59:00 PM CDT/);assert.match(text,/Observed raised: Oct 21, 2026, 2:00:00 PM CDT/);
+ assert.match(towerNotificationText('raised','p2-tower-217',{...state,site:'US/DFW/Dallas/Walmart-2427'}),/Dallas\/Walmart-2427/);
+ assert.doesNotMatch(text,/US\/DFW|30 minutes|Snowflake/);
 });

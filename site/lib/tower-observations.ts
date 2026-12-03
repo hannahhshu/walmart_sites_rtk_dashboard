@@ -71,10 +71,13 @@ export function formatNotificationTime(at: number) {
 export function towerNotificationText(kind: 'lowered' | 'raised', id: string, t: Tower) {
   const parts = t.site.split('/').filter(Boolean);
   const city = parts.at(-2) || 'Unknown city';
-  const label = (city.toLowerCase() === 'dallas' ? `${city} ${parts.at(-1)}` : city).replace(/[<>&\r\n]/g, ' ');
+  const label = (city.toLowerCase() === 'dallas' ? `${city}/${parts.at(-1)}` : city).replace(/[<>&\r\n]/g, ' ');
   const observed = formatNotificationTime(t.at);
   if (kind === 'lowered') {
     return `Tower ${id.replace('p2-tower-', '')} at ${label} was reported lowered at ${formatNotificationTime(t.pendingLoweredAt!)}. Latest Snowflake observation: ${t.lowered ? 'Lowered' : 'Raised'} as of ${observed}.`;
   }
-  return `<!subteam^S0CF5RJNGP5|rtk-resurveyors> RTK needs to be resurveyed at ${label} for Tower ${id.replace('p2-tower-', '')}. Snowflake observations show it remained raised for at least 30 minutes after lowering (raised at ${formatNotificationTime(t.raisedAt!)}; observed through ${observed}).`;
+  const loweredAt = t.pendingLoweredAt ?? t.loweredNotifiedAt;
+  const lowered = loweredAt != null && Number.isFinite(loweredAt) && loweredAt > 0 && t.raisedAt != null && loweredAt <= t.raisedAt
+    ? formatNotificationTime(loweredAt) : 'Not recorded';
+  return `Tower ${id.replace('p2-tower-', '')} at ${label} RTK needs to be resurveyed.\n\nObserved lowered: ${lowered}\nObserved raised: ${t.raisedAt != null ? formatNotificationTime(t.raisedAt) : 'Not recorded'}\n\n<!subteam^S0CF5RJNGP5|rtk-resurveyors>`;
 }

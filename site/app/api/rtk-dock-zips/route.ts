@@ -37,7 +37,7 @@ ${LATEST_DOCK_TOWERS_SQL}
     AND "asset_id" IN (SELECT DOCK_ID FROM scoped_docks)
     AND "is_lowered_status.is_lowered" IS NOT NULL
   QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY "asset_id" ORDER BY "log_ts" DESC
+    PARTITION BY "asset_id" ORDER BY "log_ts" DESC, "is_lowered_status.is_lowered" DESC
   ) = 1
 )
 SELECT
@@ -55,6 +55,8 @@ FROM rtk_towers rt
 LEFT JOIN scoped_docks dt ON rt.TOWER_ID = dt.TOWER_ID
 LEFT JOIN latest_zip_per_dock lz ON dt.DOCK_ID = lz.DOCK_ID
 LEFT JOIN dock_lowered_status dls ON dt.DOCK_ID = dls.DOCK_ID
+-- Keep this dashboard-only exclusion out of the shared tower query used by monitoring.
+WHERE rt.TOWER_ID <> 'p2-tower-92'
 ORDER BY rt.SITE_NAME, rt.TOWER_ID, dt.DOCK_ID
 LIMIT 10001`;
 

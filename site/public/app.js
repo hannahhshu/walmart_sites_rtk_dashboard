@@ -9,8 +9,11 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const sitesBody = $('#sites-body');
 const filterPanel = $('.filter-panel');
 const sitesPanel = $('.sites-panel');
-const STATUS_CHOICES = ['Active', 'In progress', 'Down'];
-const COLUMNS = [{ id: 'site', label: 'Site Name' }, { id: 'tower', label: 'Tower ID' }, { id: 'dock', label: 'Dock ID' }, { id: 'zip', label: 'ZIP ID' }, { id: 'rtk-ip', label: 'RTK Local IP' }, { id: 'switch', label: 'Network Switch' }, { id: 'status', label: 'RTK Status' }, { id: 'health', label: 'Site RTK Health' }, { id: 'raised', label: 'Tower Position' }, { id: 'lock', label: 'Lock Code' }];
+const NTRIP_STATUS_CHOICES = ['Not recorded', 'Enabled', 'Disabled'];
+const pendingNtripStatus = new Set();
+const STATUS_CHOICES = ['Active', 'Not active, survey completed', 'In progress', 'Down'];
+const SURVEY_ACTIVATION_CHOICES = ['Not recorded', 'Survey completed / Not active', 'Survey not completed / Active', 'Survey not completed / Not active'];
+const COLUMNS = [{ id: 'site', label: 'Site Name' }, { id: 'tower', label: 'Tower ID' }, { id: 'dock', label: 'Dock ID' }, { id: 'zip', label: 'ZIP ID' }, { id: 'rtk-ip', label: 'RTK Local IP' }, { id: 'switch', label: 'Network Switch' }, { id: 'status', label: 'RTK Status' }, { id: 'health', label: 'RTK Health' }, { id: 'raised', label: 'Tower Position' }, { id: 'lock', label: 'Lock Code' }];
 COLUMNS.push({ id: 'lowering-request', label: 'Lowering Request' });
 const RTK_LOCAL_IP_BY_TOWER = Object.freeze({
   'p2-tower-265': '192.168.217.79',
@@ -32,7 +35,6 @@ const RTK_LOCAL_IP_BY_TOWER = Object.freeze({
   'p2-tower-82': '192.168.50.6',
   'p2-tower-89': '192.168.217.151',
   'p2-tower-91': '192.168.217.147',
-  'p2-tower-92': '192.168.100.239',
   'p2-tower-200': '192.168.110.87',
   'p2-tower-204': '192.168.110.87',
   'p2-tower-250': '192.168.50.60',
@@ -54,7 +56,11 @@ let sites = [];
 let rtkHealthByStore = {};
 let rtkHealthError = null;
 let rtkHealthLoading = false;
+let rtkHealthSource = 'snowflake';
+let rtkHealthNextRefreshAt = 0;
 let refreshInProgress = false;
+let rtkStatusRevision = 0;
+const statusSaveErrors = new Map();
 let canEditDashboard = false;
 let canManageEditorAccess = false;
 let canConfirmNtrip = false;
@@ -67,6 +73,7 @@ const pendingLoweringCancellations = new Set();
 let emptyStateMessage = null;
 let currentFilter = 'all';
 let currentPositionFilter = 'all';
+let currentRtkHealthFilter = 'all';
 let columnState = (() => {
   try { return { hidden: [], pinned: {}, ...JSON.parse(localStorage.getItem('rtk-column-state') || '{}') }; }
   catch { return { hidden: [], pinned: {} }; }
@@ -204,6 +211,7 @@ function displayStatus(status) {
 
 function normalizeRtkStatus(status) {
   const normalized = String(status || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (normalized === 'not active, survey completed') return 'Not active, survey completed';
   if (['down', 'not active', 'inactive', 'not operational'].includes(normalized)) return 'Down';
   if (['in progress', 'surveying in progress'].includes(normalized)) return 'In progress';
   return 'Active';
@@ -214,7 +222,7 @@ function isRtkUnit(unit) {
 }
 
 function isNotActiveStatus(status) {
-  return normalizeRtkStatus(status) === 'Down';
+  return ['Down', 'Not active, survey completed'].includes(normalizeRtkStatus(status));
 }
 
 function formatLocalTimestamp(value) {
@@ -255,7 +263,7 @@ function towerPositionFromLowered(value) {
 }
 
 function statusTone(status) {
-  return status === 'Down' ? 'down' : status === 'In progress' ? 'progress' : status === 'Active' ? 'active' : 'choose';
+  return status === 'Not active, survey completed' ? 'surveyed-inactive' : status === 'Down' ? 'down' : status === 'In progress' ? 'progress' : status === 'Active' ? 'active' : 'choose';
 }
 
 function applyColumnState() {
@@ -331,6 +339,9 @@ function render() {
     tower: $('#filter-tower').value.trim().toLowerCase(),
     dock: $('#filter-dock').value.trim().toLowerCase(),
     zip: $('#filter-zip').value.trim().toLowerCase(),
+    rtkLocalIp: $('#filter-rtk-ip').value.trim().toLowerCase(),
+    networkSwitch: $('#filter-network-switch').value.trim().toLowerCase(),
+    rtkHealth: currentRtkHealthFilter === 'all' ? '' : currentRtkHealthFilter,
     position: currentPositionFilter === 'all' ? '' : currentPositionFilter,
   };
   const visibleSites = sites.filter(site => {
@@ -338,6 +349,12 @@ function render() {
     if (filters.tower && ![site.towerName, site.towerId, ...(site.towerIds || [])].some(value => String(value || '').toLowerCase().includes(filters.tower))) return false;
     if (filters.dock && ![site.dock, ...(site.dockIds || [])].some(value => String(value || '').toLowerCase().includes(filters.dock))) return false;
     if (filters.zip && !site.zips.some(value => String(value).toLowerCase().includes(filters.zip))) return false;
+    const localIps = [site.rtkLocalIp, site.rtkLocalIpAddress, site.localIpAddress, site.ipAddress,
+      ...(site.units || []).flatMap(unit => [unit.rtkLocalIp, unit.rtkLocalIpAddress, unit.localIpAddress, unit.ipAddress])].filter(Boolean);
+    if (filters.rtkLocalIp && !localIps.some(value => String(value).toLowerCase().includes(filters.rtkLocalIp))) return false;
+    const networkSwitches = [site.networkSwitch, ...(site.units || []).map(unit => unit.networkSwitch)].filter(Boolean);
+    if (filters.networkSwitch && !networkSwitches.some(value => String(value).toLowerCase().includes(filters.networkSwitch))) return false;
+    if (filters.rtkHealth && rtkHealthState(site) !== filters.rtkHealth) return false;
     const position = ['Raised', 'Lowered'].includes(site.towerPosition) ? site.towerPosition : 'Not recorded';
     if (filters.position && filters.position !== position) return false;
     return true;
@@ -407,11 +424,11 @@ function render() {
       return `<div class="status-dropdown">
           <button type="button" class="status-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${menuId}" aria-activedescendant="${selectedOptionId}" aria-label="RTK status for tower ${escapeHtml(site.towerId || site.siteId)}" aria-valuetext="${displayStatus(status)}" data-site-id="${escapeHtml(site.id)}" data-unit-id="${escapeHtml(unit.id)}" ${site.units.some(item => pendingUnits.has(item.id)) ? 'disabled' : ''}>
             <span class="status-dot dot-${statusTone(status)}" aria-hidden="true"></span>
-            <span class="status-trigger-label">${displayStatus(status)}</span>
+            <span class="status-trigger-label">${site.units.some(item => pendingUnits.has(item.id)) ? 'Saving…' : displayStatus(status)}</span>
             <svg class="status-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg>
           </button>
           <div id="${menuId}" class="status-menu" role="listbox" aria-label="RTK status choices for ${escapeHtml(unit.label)}" hidden>${options}</div>
-      </div>`;
+      </div>${statusSaveErrors.has(site.towerId) ? `<small class="status-save-error" role="alert">${escapeHtml(statusSaveErrors.get(site.towerId))}</small>` : ''}`;
   };
 
   const positionControlForTower = site => {
@@ -489,7 +506,7 @@ function render() {
       ${towerDetailCell('rtk-ip', 'RTK Local IP', rtkLocalIpDisplay)}
       ${towerDetailCell('switch', 'Network Switch', networkSwitches)}
       ${towerDetailCell('status', 'RTK Status', `<div class="unit-status-list">${statusControls}</div>${alert ? '<span class="zip-flag">Not active</span>' : ''}`)}
-      ${towerDetailCell('health', 'Site RTK Health', rtkHealthCell(site))}
+      ${towerDetailCell('health', 'RTK Health', rtkHealthCell(site))}
       ${towerDetailCell('raised', 'Tower Position', positionControlForTower(site))}
       ${towerDetailCell('lock', 'Lock Code', lockControl)}
       ${towerDetailCell('lowering-request', 'Lowering Request', loweringControls(site))}
@@ -509,26 +526,49 @@ function render() {
 
 
 function healthStateAt(station) {
-  return ['Healthy','Unhealthy'].includes(station?.state) ? station.state : 'Unavailable';
+  return ['Healthy','Unhealthy','Disconnected'].includes(station?.state) ? station.state : 'Unavailable';
 }
 function rtkHealthCell(site) {
-  const store=String(site.siteName||'').match(/\/Walmart-(\d{4})$/i)?.[1];
+    const {number,station}=rtkStationForTower(site);
+    const state=rtkHealthState(site);
+    const usable=state!=='Unavailable' && typeof station?.rate==='number' && Number.isFinite(station.rate) && station.rate>=0;
+    const label=usable?(state==='Disconnected'?'Off':state):'No data';
+    // Keep fractional rates below 7 visibly below the healthy threshold.
+    const rate=usable?(station.rate===0?'0':station.rate<0.01?'<0.01':String(Math.floor(station.rate*100)/100)):null;
+    const identity=station?.id?' · ID '+escapeHtml(String(station.id)):'';
+    const reading='<div class="health-station"><span class="health-station-name">'+(number?'Station '+number:'Station not mapped')+identity+'</span><span class="health-badge health-'+(usable?state.toLowerCase():'unavailable')+'">'+(rate===null?'':rate+' msg/s · ')+label+'</span></div>';
+  const observed=usable && Number.isFinite(station.observedAt) && station.observedAt>0?'<small>As of '+new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(station.observedAt))+'</small>':'';
+  return '<div class="rtk-health">'+(rtkHealthLoading?'<small>Loading…</small>':'')+reading+'<small>'+(rtkHealthSource==='grafana'?'Live Grafana · 1-minute rate':rtkHealthSource==='kafka'?'Live Kafka · 60-second rate':rtkHealthSource==='unavailable'?'Health source unavailable':'Snowflake archive · delayed')+'</small>'+observed+'</div>';
+}
+function rtkStationForTower(site) {
+  // Owner-selected correspondence: current Zerp station tag -> metadata slot.
+  // Never choose by tower number, row ordering, dock, or the peer's rate.
+  const tags=Array.isArray(site.tags)?site.tags.map(tag=>String(tag).trim().toLowerCase()):[];
+  const first=tags.includes('zip rtk station'),second=tags.includes('#2 zip rtk station');
+  const number=first===second?null:second?2:1;
+  const store=String(site.siteName||'').match(/\/Walmart-(\d{4})\/?$/i)?.[1];
   const item=rtkHealthByStore[store];
-  const state=!item || !Array.isArray(item.stations) || !item.stations.length || item.state==='Unavailable' ? 'Unavailable' : item.stations.some(s=>healthStateAt(s)==='Unavailable') ? 'Unavailable' : item.stations.some(s=>healthStateAt(s)==='Unhealthy') ? 'Unhealthy' : 'Healthy';
-  return '<span class="health-badge health-'+state.toLowerCase()+'">'+state+'</span>';
+  const matches=number && Array.isArray(item?.stations)?item.stations.filter(station=>station.kind==='Zipline '+number):[];
+  return {number,station:matches.length===1?matches[0]:null};
+}
+function rtkHealthState(site) {
+  const {station}=rtkStationForTower(site);
+  if(['kafka','grafana'].includes(rtkHealthSource)&&(!Number.isFinite(station?.observedAt)||Date.now()-station.observedAt>(rtkHealthSource==='grafana'?120000:30000)))return 'Unavailable';
+  return typeof station?.rate==='number' && Number.isFinite(station.rate) && station.rate>=0?healthStateAt(station):'Unavailable';
 }
 
 async function refreshRtkHealth() {
   if(rtkHealthLoading)return;
   rtkHealthLoading=true;rtkHealthByStore={};rtkHealthError=null;
-  try {const result=await request('/api/rtk-health',{method:'POST'});rtkHealthByStore=result.healthByStore||{};}
-  catch {rtkHealthByStore={};rtkHealthError='Health source unavailable. Verify in NOC.';}
+  try {const result=await request('/api/rtk-health',{method:'POST'});rtkHealthByStore=result.healthByStore||{};rtkHealthSource=['grafana','kafka'].includes(result.source)?result.source:'snowflake';rtkHealthNextRefreshAt=Date.now()+(['grafana','kafka'].includes(rtkHealthSource)?15000:300000);}
+  catch {rtkHealthByStore={};rtkHealthError='Health source unavailable. Verify in NOC.';rtkHealthSource='unavailable';rtkHealthNextRefreshAt=Date.now()+30000;}
   finally{rtkHealthLoading=false;render();}
 }
-setInterval(()=>{if(!document.hidden && sites.length)void refreshRtkHealth();},5*60*1000);
+setInterval(()=>{if(!document.hidden && sites.length && Date.now()>=rtkHealthNextRefreshAt)void refreshRtkHealth();},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sites.length)void refreshRtkHealth();});
 
 function renderActiveFilters(filters) {
-  const labels = { site: 'Site Name', tower: 'Tower ID', dock: 'Dock ID', zip: 'ZIP ID', position: 'Tower Position' };
+  const labels = { site: 'Site Name', tower: 'Tower ID', dock: 'Dock ID', zip: 'ZIP ID', rtkLocalIp: 'RTK Local IP', networkSwitch: 'Network Switch', rtkHealth: 'RTK Health', position: 'Tower Position' };
   const chips = Object.entries(filters).filter(([, value]) => value).map(([key, value]) =>
     `<button class="filter-chip" type="button" data-clear-filter="${key}" aria-label="Remove ${labels[key]} filter: ${escapeHtml(value)}"><span>${labels[key]}:</span> ${escapeHtml(value)} <span class="chip-remove" aria-hidden="true">×</span></button>`);
   if (currentFilter !== 'all') chips.push(`<button class="filter-chip" type="button" data-clear-filter="status"><span>RTK Status:</span> ${displayStatus(currentFilter)} <span class="chip-remove" aria-hidden="true">×</span></button>`);
@@ -551,7 +591,8 @@ async function request(url, options = {}) {
 }
 
 async function refresh() {
-  if (refreshInProgress) return;
+  if (refreshInProgress || pendingUnits.size) return;
+  const statusRevision = rtkStatusRevision;
   refreshInProgress = true;
   const previousSites = sites;
   $('#refresh-button').classList.add('spinning');
@@ -568,8 +609,9 @@ async function refresh() {
       refreshRtkHealth(),
     ]);
     canEditDashboard = liveTowerData.canEdit === true;
-    await refreshLiveDockZips(savedSites, liveTowerData.overrides || {}, liveTowerData.rtkComputers || {});
+    await refreshLiveDockZips(savedSites, liveTowerData.overrides || {}, liveTowerData.rtkComputers || {}, statusRevision);
   } catch (error) {
+    if (statusRevision !== rtkStatusRevision || pendingUnits.size) return;
     sites = previousSites;
     if (!sites.length) {
       emptyStateMessage = { title: 'Snowflake data unavailable', copy: error.message };
@@ -592,8 +634,10 @@ async function refresh() {
   }
 }
 
-async function refreshLiveDockZips(savedSites, liveTowerOverrides, rtkComputers = {}) {
+async function refreshLiveDockZips(savedSites, liveTowerOverrides, rtkComputers = {}, statusRevision = rtkStatusRevision) {
   const { rows } = await request('/api/rtk-dock-zips', { method: 'POST' });
+  // Discard snapshots taken before or during an edit, including slow Snowflake responses.
+  if (statusRevision !== rtkStatusRevision || pendingUnits.size) return;
   const sitesByTower = new Map();
   savedSites.forEach(site => {
     for (const towerId of (site.towerIds?.length ? site.towerIds : site.towerId ? [site.towerId] : [])) {
@@ -641,7 +685,7 @@ async function refreshLiveDockZips(savedSites, liveTowerOverrides, rtkComputers 
         id: `unit-${towerId}-rtk`,
         label: 'RTK',
         type: 'RTK',
-        status: ['Active', 'In progress', 'Down'].includes(liveTowerOverrides[towerId]?.rtkStatus)
+        status: STATUS_CHOICES.includes(liveTowerOverrides[towerId]?.rtkStatus)
           ? liveTowerOverrides[towerId].rtkStatus
           : 'Active',
         networkSwitch: liveTowerOverrides[towerId]?.networkSwitch || '',
@@ -658,6 +702,8 @@ async function refreshLiveDockZips(savedSites, liveTowerOverrides, rtkComputers 
     site.siteName = sourceRow.SITE_NAME;
     site.tags = sourceRow.TOWER_RTK_TAGS || [];
     const towerOverride = liveTowerOverrides[towerId] || {};
+    site.ntripStatus = NTRIP_STATUS_CHOICES.includes(towerOverride.ntripStatus) ? towerOverride.ntripStatus : 'Not recorded';
+    site.surveyActivation = typeof towerOverride.surveyActivation === 'string' ? towerOverride.surveyActivation : 'Not recorded';
     const storeNumber = String(sourceRow.SITE_NAME || '').match(/\/Walmart-(\d{4})(?:\/|$)/i)?.[1];
     site.rtkComputerName = rtkComputers[storeNumber] || '';
     if (canEditDashboard && Object.hasOwn(towerOverride, 'lockCode')) {
@@ -797,24 +843,85 @@ function openStatusMenu(trigger) {
   setActiveOption(trigger, current < 0 ? 0 : current);
 }
 
+function surveyActivationControl(site, rowIndex) {
+  const value = site.surveyActivation === 'Survey completed / Active' ? 'Review required' : SURVEY_ACTIVATION_CHOICES.includes(site.surveyActivation) ? site.surveyActivation : 'Not recorded';
+  if (!canEditDashboard) return '<span class="survey-activation-value">' + escapeHtml(value) + '</span>';
+  const menuId = 'survey-menu-' + site.id + '-' + rowIndex;
+  const busy = pendingUnits.has('survey:' + site.id);
+  return '<div class="status-dropdown survey-activation-control"><button type="button" class="status-trigger" data-survey-site-id="' + escapeHtml(site.id) + '" role="combobox" aria-label="Survey / Activation for tower ' + escapeHtml(site.towerId) + '" aria-valuetext="' + escapeHtml(value) + '" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + escapeHtml(menuId) + '" aria-activedescendant="' + escapeHtml(menuId) + '-' + Math.max(0, SURVEY_ACTIVATION_CHOICES.indexOf(value)) + '" ' + (busy ? 'disabled' : '') + '><span class="status-trigger-label">' + (busy ? 'Saving…' : escapeHtml(value)) + '</span><svg class="status-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg></button><div id="' + escapeHtml(menuId) + '" class="status-menu survey-activation-menu" role="listbox" aria-label="Survey / Activation choices" hidden>' + SURVEY_ACTIVATION_CHOICES.map((choice,index) => '<div id="' + escapeHtml(menuId) + '-' + index + '" class="status-option" role="option" aria-selected="' + (choice === value) + '" data-survey-activation="' + escapeHtml(choice) + '">' + escapeHtml(choice) + '</div>').join('') + '</div></div>';
+}
+
+async function saveSurveyActivation(siteId, value) {
+  const site = sites.find(item => item.id === siteId);
+  const marker = 'survey:' + siteId;
+  if (!canEditDashboard || !site || !SURVEY_ACTIVATION_CHOICES.includes(value) || pendingUnits.has(marker)) return;
+  const previous = site.surveyActivation || 'Not recorded';
+  if (previous === value) return;
+  rtkStatusRevision += 1;
+  pendingUnits.add(marker); site.surveyActivation = value; render();
+  try {
+    await request('/api/live-tower-overrides/' + encodeURIComponent(site.overrideTowerId || site.towerId), {method:'PATCH',body:JSON.stringify({surveyActivation:value})});
+    showToast('Survey / Activation saved.');
+  } catch (error) {
+    site.surveyActivation = previous; showToast('Survey / Activation was not saved: ' + error.message, true);
+  } finally {
+    rtkStatusRevision += 1; pendingUnits.delete(marker); render();
+  }
+}
+
+function isEnnisTower(site) {
+  return /\/Ennis\/Walmart-[^/]+\/?$/i.test(String(site.siteName || ''));
+}
+
+function ntripStatusControl(site) {
+  if (!isEnnisTower(site)) return '';
+  const status = NTRIP_STATUS_CHOICES.includes(site.ntripStatus) ? site.ntripStatus : 'Not recorded';
+  if (!canEditDashboard) return '<span class="position-readonly">' + status + '</span>';
+  return '<select class="ntrip-status-select" aria-label="NTRIP status for tower ' + escapeHtml(site.towerId || site.siteId) + '" data-ntrip-site-id="' + escapeHtml(site.id) + '" ' + (pendingNtripStatus.has(site.id) ? 'disabled' : '') + '>' + NTRIP_STATUS_CHOICES.map(choice => '<option value="' + choice + '"' + (choice === status ? ' selected' : '') + '>' + choice + '</option>').join('') + '</select>';
+}
+
+async function saveNtripStatus(siteId, status) {
+  const site = sites.find(item => item.id === siteId);
+  if (!canEditDashboard || !site || !isEnnisTower(site) || !NTRIP_STATUS_CHOICES.includes(status) || pendingNtripStatus.has(siteId)) return;
+  const previous = site.ntripStatus || 'Not recorded';
+  if (previous === status) return;
+  pendingNtripStatus.add(siteId);site.ntripStatus = status;render();
+  try {
+    await request('/api/live-tower-overrides/' + encodeURIComponent(site.overrideTowerId || site.towerId), {method:'PATCH',body:JSON.stringify({ntripStatus:status})});
+    showToast('NTRIP status updated.');
+  } catch(error) {site.ntripStatus = previous;showToast(error.message,true);}
+  finally {pendingNtripStatus.delete(siteId);render();}
+}
+
+document.addEventListener('change', event => {
+  const control = event.target.closest('.ntrip-status-select');
+  if (control) void saveNtripStatus(control.dataset.ntripSiteId, control.value);
+});
+
 async function saveStatus(siteId, unitId, status) {
   const site = sites.find(item => item.id === siteId);
   const unit = site?.units.find(item => item.id === unitId);
   if (!canEditDashboard || !site || !unit || site.units.every(item => item.status === status) || site.units.some(item => pendingUnits.has(item.id))) return;
+  if (!STATUS_CHOICES.includes(status)) return;
+  rtkStatusRevision += 1;
+  statusSaveErrors.delete(site.towerId);
   const previous = new Map(site.units.map(item => [item.id, item.status]));
   site.units.forEach(item => { pendingUnits.add(item.id); item.status = status; });
   closeStatusMenus();
   render();
   try {
-    await request(`/api/live-tower-overrides/${encodeURIComponent(site.overrideTowerId || site.towerId)}`, {
+    const result = await request(`/api/live-tower-overrides/${encodeURIComponent(site.overrideTowerId || site.towerId)}`, {
       method: 'PATCH',
       body: JSON.stringify({ rtkStatus: status }),
     });
-    showToast('RTK status updated.');
+    if (result.saved !== true || result.rtkStatus !== status) throw new Error('The saved RTK status could not be confirmed. Refresh before retrying.');
+    showToast('RTK status saved.');
   } catch (error) {
     site.units.forEach(item => { item.status = previous.get(item.id); });
+    statusSaveErrors.set(site.towerId, 'RTK status was not confirmed saved: ' + error.message);
     showToast(error.message, true);
   } finally {
+    rtkStatusRevision += 1;
     site.units.forEach(item => pendingUnits.delete(item.id));
     render();
     const updatedTrigger = [...document.querySelectorAll('.status-trigger')].find(item => item.dataset.unitId === unitId);
@@ -903,12 +1010,13 @@ deviceTheme.addEventListener('change', event => {
 });
 
 $('#refresh-button').addEventListener('click', refresh);
-['#filter-site', '#filter-tower', '#filter-dock', '#filter-zip'].forEach(selector => $(selector).addEventListener('input', render));
+['#filter-site', '#filter-tower', '#filter-dock', '#filter-zip', '#filter-rtk-ip', '#filter-network-switch'].forEach(selector => $(selector).addEventListener('input', render));
 
 $('#clear-filters').addEventListener('click', () => {
-  ['#filter-site', '#filter-tower', '#filter-dock', '#filter-zip'].forEach(selector => { $(selector).value = ''; });
+  ['#filter-site', '#filter-tower', '#filter-dock', '#filter-zip', '#filter-rtk-ip', '#filter-network-switch'].forEach(selector => { $(selector).value = ''; });
   setCurrentFilter('all');
   setCurrentPositionFilter('all');
+  setCurrentRtkHealthFilter('all');
   render();
   $('#filter-site').focus();
 });
@@ -917,10 +1025,11 @@ $('#active-filters').addEventListener('click', event => {
   const chip = event.target.closest('[data-clear-filter]');
   if (!chip) return;
   const key = chip.dataset.clearFilter;
-  const selectors = { site: '#filter-site', tower: '#filter-tower', dock: '#filter-dock', zip: '#filter-zip' };
+  const selectors = { site: '#filter-site', tower: '#filter-tower', dock: '#filter-dock', zip: '#filter-zip', rtkLocalIp: '#filter-rtk-ip', networkSwitch: '#filter-network-switch' };
   if (selectors[key]) $(selectors[key]).value = '';
   else if (key === 'status') setCurrentFilter('all');
   else if (key === 'position') setCurrentPositionFilter('all');
+  else if (key === 'rtkHealth') setCurrentRtkHealthFilter('all');
   render();
 });
 
@@ -946,6 +1055,17 @@ function setCurrentPositionFilter(value) {
   optionsFor(trigger).forEach(item => item.setAttribute('aria-selected', String(item === option)));
 }
 
+function setCurrentRtkHealthFilter(value) {
+  currentRtkHealthFilter = value;
+  const trigger = $('#rtk-health-filter-trigger');
+  const label = value === 'all' ? 'All RTK health' : value === 'Disconnected' ? 'Off' : value === 'Unavailable' ? 'No data' : value;
+  const option = optionsFor(trigger).find(item => item.dataset.filterValue === value);
+  $('#rtk-health-filter-label').textContent = label;
+  trigger.setAttribute('aria-valuetext', label);
+  if (option) trigger.setAttribute('aria-activedescendant', option.id);
+  optionsFor(trigger).forEach(item => item.setAttribute('aria-selected', String(item === option)));
+}
+
 function chooseOption(trigger, option) {
   closeStatusMenus();
   if (trigger.id === 'status-filter-trigger') {
@@ -956,6 +1076,11 @@ function chooseOption(trigger, option) {
     setCurrentPositionFilter(option.dataset.filterValue);
     render();
     trigger.focus();
+  } else if (trigger.id === 'rtk-health-filter-trigger') {
+    setCurrentRtkHealthFilter(option.dataset.filterValue);
+    render();
+    trigger.focus();
+
   } else {
     saveStatus(trigger.dataset.siteId, trigger.dataset.unitId, option.dataset.status);
   }
@@ -1074,12 +1199,11 @@ document.addEventListener('click', event => {
 });
 
 function canRequestTowerLowering(site) {
-  const location = String(site.siteName || '').trim().toLowerCase();
-  if (!location) return false;
-  // Use the entire loaded directory, including towers hidden by table filters.
-  const members = sites.filter(item => String(item.siteName || '').trim().toLowerCase() === location);
-  return members.length >= 2 && members.some(item => item.towerId === site.towerId) && members.every(item =>
-    item.units?.length > 0 && item.units.every(unit => unit.status === 'Active' && !pendingUnits.has(unit.id)));
+  return loweringBlockReason(site) === '';
+}
+
+function loweringBlockReason(site) {
+  return site?.towerId && site?.siteName ? '' : 'Tower or site information is unavailable.';
 }
 
 function workflowStatus(site) {
@@ -1098,7 +1222,7 @@ function loweringControls(site) {
   const approvals = ntripRequests.filter(item => item.towerId === site.towerId);
   const eligible = canRequestTowerLowering(site);
   const sending = pendingLoweringRequests.has(site.towerId);
-  const requestButton = `<button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${!eligible || sending ? 'disabled' : ''}>${sending ? 'Sending…' : eligible ? 'Request Tower Lowering' : 'Cannot request lowering'}</button><span class="muted-text">${eligible ? 'Code held for NTRIP confirmation' : 'All RTK towers at this site must be Active.'}</span>`;
+  const requestButton = `<button type="button" class="lowering-request-button" data-lowering-site-id="${escapeHtml(site.id)}" ${!eligible || sending ? 'disabled' : ''}>${sending ? 'Sending…' : eligible ? 'Request Tower Lowering' : 'Cannot request lowering'}</button><span class="muted-text">${eligible ? 'Code held for NTRIP confirmation' : escapeHtml(loweringBlockReason(site))}</span>`;
   return `<div class="lowering-request-placeholder">${requestButton}${approvals.map(item => `<div class="ntrip-approval"><small>${escapeHtml(item.requester)} · ${escapeHtml(new Date(item.createdAt).toLocaleString())}</small>${ntripRequestActions(item)}<a class="slack-request-link" href="https://flyzipline.slack.com/archives/C0C4DH5MTHB/p${escapeHtml(item.parentTs.replace('.', ''))}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View in Slack</span><span class="slack-link-arrow" aria-hidden="true">↗</span></a></div>`).join('')}</div>`;
 }
 
@@ -1111,7 +1235,8 @@ function ntripRequestActions(item) {
   const confirm = canConfirmNtrip && item.status === 'pending' && item.confirmable !== false ? `<button type="button" class="ntrip-confirm-button" data-parent-ts="${escapeHtml(item.parentTs)}" ${busy ? 'disabled' : ''}>${pendingNtripConfirmations.has(item.parentTs) ? 'Sending…' : 'Confirm NTRIP disabled'}</button>` : '';
   const cancel = item.canCancel ? `<button type="button" class="lowering-cancel-button" data-parent-ts="${escapeHtml(item.parentTs)}" ${busy ? 'disabled' : ''}>${pendingLoweringCancellations.has(item.parentTs) ? 'Cancelling…' : item.status === 'cancel_failed' || item.status === 'cancelling' ? 'Retry cancellation' : 'Cancel request'}</button>` : '';
   const status = item.status === 'cancelling' ? '<small>Cancellation in progress; code release is blocked.</small>' : item.status === 'cancel_failed' ? '<small>Slack deletion was not confirmed. Retry cancellation; code release is blocked.</small>' : item.status !== 'pending' ? '<small>Release in progress or uncertain. Check Slack before retrying.</small>' : item.confirmable === false ? '<small>Confirmation expired. Cancel this request or create a new one.</small>' : '';
-  return confirm + status + cancel;
+  const withheld = item.status === 'pending' && item.confirmedAt ? '<small class="status-save-error" role="status">NTRIP confirmation is recorded, but no lock code has been sent. An RTK resurveyor can retry confirmation after the delivery issue is fixed.</small>' : '';
+  return confirm + status + withheld + cancel;
 }
 
 async function cancelLoweringRequest(parentTs) {
@@ -1358,7 +1483,7 @@ async function refreshLinkedSurvey() {
     const claimButton = !item.completedAt && item.isResurveyor && (item.canClaim || (item.isMine && item.noticeState === 'retryable'));
     panel.innerHTML = `<h2>RTK survey · ${escapeHtml(item.towerId)}</h2><p>${escapeHtml(item.siteName)}</p><p>${item.claimedAt ? 'Survey volunteer: ' + escapeHtml(owner) + (item.isMine ? ' (you)' : '') : item.accessError ? 'Survey access could not be verified: ' + escapeHtml(item.accessError) : !item.isResurveyor ? 'Only current @rtk-resurveyors members can volunteer for this survey.' : 'Can you take this survey? Confirm below to volunteer.'}</p><p>${item.testOnly ? "THIS IS A TEST. No real tower, survey, or work order is involved." : "The MX shift lead still needs to create and assign the Zerp work order and share its link in the Slack thread."}</p>${item.isMine && ['sending','uncertain','retryable'].includes(item.noticeState) ? '<p>Your claim is reserved. Slack notification is ' + escapeHtml(item.noticeState) + '. Check the thread before proceeding.</p>' : ''}<div class="lowering-request-actions">${claimButton ? '<button type="button" class="lowering-request-button" id="survey-claim-confirm">' + (item.canClaim ? 'I’ll do this survey' : 'Retry Slack notification') + '</button>' : ''}<a class="slack-request-link" href="${escapeHtml(item.slackUrl)}" target="_blank" rel="noopener noreferrer">${slackLogo()}<span>View survey thread</span></a></div>`;
     if(item.completedAt) {
-      panel.innerHTML='<h2>Survey completed / closed · '+escapeHtml(item.towerId)+'</h2><p>'+escapeHtml(item.siteName)+'</p><p>Closed by '+escapeHtml(item.completedName||'an RTK resurveyor')+'.</p><p>'+ (item.testOnly?'THIS IS A TEST. No real status change is required.':'Please change this tower’s RTK Status to Active on the dashboard. Survey closure does not change RTK status automatically.') +'</p><a class="slack-request-link" href="'+escapeHtml(item.slackUrl)+'" target="_blank" rel="noopener noreferrer">'+slackLogo()+'<span>View survey thread</span></a>';
+      panel.innerHTML='<h2>Survey completed / closed · '+escapeHtml(item.towerId)+'</h2><p>'+escapeHtml(item.siteName)+'</p><p>Closed by '+escapeHtml(item.completedName||'an RTK resurveyor')+'.</p><p>'+ (item.testOnly?'THIS IS A TEST. No real status change is required.':'Update RTK Status based on NTRIP: choose “Active” if NTRIP is enabled, or “Not active, survey completed” if NTRIP remains disabled. Survey closure does not change RTK status automatically.') +'</p><a class="slack-request-link" href="'+escapeHtml(item.slackUrl)+'" target="_blank" rel="noopener noreferrer">'+slackLogo()+'<span>View survey thread</span></a>';
       if(item.completionNoticeState!=='sent')panel.innerHTML+='<p>Survey closure is saved. Slack notification is '+escapeHtml(item.completionNoticeState||'unconfirmed')+'. Check the thread before retrying.</p>';
     }
     if(item.isResurveyor && (item.canComplete || (item.completedIsMine && item.completionNoticeState==='retryable')))panel.innerHTML+='<button type="button" class="lowering-request-button survey-complete-button" id="survey-complete-confirm">'+(item.completedAt?'Retry completion notice':'Survey completed / close')+'</button>';
@@ -1385,10 +1510,10 @@ setInterval(()=>{if(!document.hidden)void refreshLinkedSurvey();},30000);
 document.addEventListener('click',async event=>{
   if(!event.target.closest('#survey-complete-confirm') || !linkedSurvey || surveyClaimBusy || !linkedSurvey.isResurveyor)return;
   const item=linkedSurvey;const dialog=document.createElement('dialog');dialog.className='ntrip-confirm-dialog';dialog.setAttribute('aria-label','Complete this RTK survey');
-  dialog.innerHTML='<form method="dialog"><h2>Complete and close this survey?</h2><p>'+escapeHtml(item.towerId)+'<br>'+escapeHtml(item.siteName)+'</p><p>'+(item.testOnly?'THIS IS A TEST. No real survey or status change is required.':'Confirm only if the RTK survey is complete. The bot will mention you in the original Slack thread. You must still set RTK Status to Active on the dashboard.')+'</p><div class="ntrip-dialog-actions"><button value="cancel" autofocus>Go back</button><button value="confirm">Confirm — survey completed</button></div></form>';
+  dialog.innerHTML='<form method="dialog"><h2>Complete and close this survey?</h2><p>'+escapeHtml(item.towerId)+'<br>'+escapeHtml(item.siteName)+'</p><p>'+(item.testOnly?'THIS IS A TEST. No real survey or status change is required.':'Confirm only if the RTK survey is complete. The bot will mention you in the original Slack thread. Afterward, choose RTK Status “Active” if NTRIP is enabled, or “Not active, survey completed” if NTRIP remains disabled.')+'</p><div class="ntrip-dialog-actions"><button value="cancel" autofocus>Go back</button><button value="confirm">Confirm — survey completed</button></div></form>';
   document.body.append(dialog);dialog.showModal();const yes=await new Promise(resolve=>dialog.addEventListener('close',()=>{const accepted=dialog.returnValue==='confirm';dialog.remove();resolve(accepted)},{once:true}));if(!yes)return;
   surveyClaimBusy=true;
-  try{const result=await request('/api/survey-claims',{method:'POST',body:JSON.stringify({id:item.id,confirm:true,action:'complete'})});showToast(result.warning||'Survey closed. Please set RTK Status to Active.',Boolean(result.warning));}
+  try{const result=await request('/api/survey-claims',{method:'POST',body:JSON.stringify({id:item.id,confirm:true,action:'complete'})});showToast(result.warning||'Survey closed. Update RTK Status based on NTRIP.',Boolean(result.warning));}
   catch(error){showToast(error.message,true);}
   finally{surveyClaimBusy=false;await refreshLinkedSurvey();await refreshNtripRequests();render();}
 });

@@ -1,19 +1,7 @@
-# Cloud tower reminder workflow
+# Hourly tower monitor
 
-See the current [architecture](../../docs/architecture.md) and [runbook](../../docs/runbook.md).
+Current handoff: December 3, 2026.
 
-The owner-operated hourly task queries Snowflake through its own connected tool, forwards the complete result to submit_tower_observations, and reads get_tower_alert_status. Do not use nested Snowflake connector calls from cloud MCP or send a second Slack message from the task. Preserve saved state and notification markers.
+The enabled main cloud task runs native Snowflake SQL from `get_tower_monitor_query`, submits the complete unchanged JSON via `submit_tower_observations`, then reads status. Submission also performs expired-code cleanup. Do not use nested `check_tower_alerts` as a reconnect workaround. Lowered announcements are off. Preserve observed Lowered -> Raised, >=30 minutes raised evidence, freshness checks and saved leases/markers. See the root runbook for ownership and recovery; the owner gate currently names Hannah.
 
-The reminder requires fresh observations spanning at least 30 minutes raised after lowering. Survey reminders and the 24-hour completion follow-up mention only @rtk-resurveyors. Matching cycles use the request thread; unrequested lowering starts the cycle thread for later survey messages. Later cycles get new threads. NTRIP requests continue to mention @dfw-gsso-oncall. Cancelled requests retain tombstones so later events do not reuse a deleted or older thread.
-
-Healthy unchanged runs remain quiet. Source/submission failures must remain visible. No Snowflake or Fleet Wrangler writes are part of this workflow.
-
-See [cycle threading](tower-cycle-threads.md) for parent selection, retries, and legacy limitations.
-
-## Version 72 recipient update
-
-New NTRIP lowering requests now tag @rtk-resurveyors, superseding the earlier @dfw-gsso-oncall mention. Survey reminders use the same group. Group membership grants no dashboard permissions; the existing NTRIP approval allowlist is unchanged.
-
-## Survey volunteering (v75)
-
-New reminders include a Slack-to-dashboard claim button. One signed-in volunteer is saved per cycle and mentioned in its thread. MX shift leads still create/assign the Zerp work order. The 24-hour follow-up always tags @rtk-resurveyors, even when a volunteer is saved. Existing queues and timing remain intact. See [survey claiming](survey-claims.md).
+See [manager guide](../../docs/MANAGER_HANDOFF.md) and [runbook](../../docs/runbook.md) for current operation. Historical behavior is retained in Git history, not as current instructions.

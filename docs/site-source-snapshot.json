@@ -1,11 +1,31 @@
 {
-  "capturedOn": "2026-11-16",
-  "publishedVersion": 91,
-  "sourceCommit": "77701f446e61a898405978b357118c6f45a975b9",
+  "capturedOn": "2026-12-03",
+  "publishedVersion": 120,
+  "sourceCommit": "340b42577802c69afb812a9561d1c3580e10eb4b",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
     "tsconfig.tsbuildinfo"
+  ],
+  "documentationCorrections": [
+    "README.md",
+    "docs/cloud-tower-monitor.md",
+    "docs/dashboard-editor-access.md",
+    "docs/dock-position-data.md",
+    "docs/lowering-eligibility.md",
+    "docs/ntrip-group-access.md",
+    "docs/ntrip-status.md",
+    "docs/rtk-health.md",
+    "docs/rtk-status-saving.md",
+    "docs/slack-lock-code-cleanup.md",
+    "docs/slack-test-routing.md",
+    "docs/survey-claims.md",
+    "docs/survey-completion.md",
+    "docs/tower-cycle-threads.md",
+    "docs/workflow-status.md"
+  ],
+  "handoffTestCorrections": [
+    "test/rtk-ip-permissions.test.mjs"
   ],
   "files": [
     {
@@ -21,16 +41,20 @@
       "sha256": "3a73b43170b2908cf92f5761d12aa0941d753eecb46b43d040f2c60b35cc36b5"
     },
     {
+      "path": "README.md",
+      "sha256": "e9ec7fed1e498d11a3c0c9abedee8d5a4ed5e31843b145e6d51e209cae91a0d9"
+    },
+    {
       "path": "app/api/dashboard-editors/route.ts",
-      "sha256": "ae8c72dece6dd9717631ac4a29d303cc47dd5a39d68cc36cf9eb4181633fab19"
+      "sha256": "cb03d2deca81de8d971e0290aa722a5328501b45f79a6d3aa6e9da5ab215a666"
     },
     {
       "path": "app/api/live-tower-overrides/[towerId]/route.ts",
-      "sha256": "4c8b88543994efcdcac985b23587c0031bd0e65a2b0750e271a4521a0cf999a7"
+      "sha256": "1bdc0ab2ef9752bf2625a5a3c4aead4f00f5878a7220dda3483489927f6e555d"
     },
     {
       "path": "app/api/live-tower-overrides/route.ts",
-      "sha256": "2bf82b2743485dc8ac65f88f5e682b8bf3257d27b1500ac99c130d82d2c194b1"
+      "sha256": "67f5f29a3ac60b20cdbaed5d9fcaec5b6c328b9eba53fb0c3cef9d2add5d8538"
     },
     {
       "path": "app/api/ntrip-confirmations/route.ts",
@@ -38,7 +62,11 @@
     },
     {
       "path": "app/api/rtk-dock-zips/route.ts",
-      "sha256": "d51ff8d14ae139bd22d6a2bfe5c64251c27cd5084046a26e9fb23703f2873826"
+      "sha256": "148000bf059f14f2fa3fa587f38f9a92d7e7f5ae3741baca90fc10209cf6f008"
+    },
+    {
+      "path": "app/api/rtk-health/route.ts",
+      "sha256": "eac58d92ecae5fa7ccb7e56476352541ba922d512307381ec25e70035f9db4d5"
     },
     {
       "path": "app/api/sites/[id]/route.ts",
@@ -66,7 +94,7 @@
     },
     {
       "path": "app/api/tower-lowering-requests/route.ts",
-      "sha256": "d1dc091332c4ad0757103e713c28a128ccc0f10626e32ce05d6cf98d724b132c"
+      "sha256": "aabd8e2e075246dd53b5a047bc59822156e34a4431db673c47140f0f2ce6edab"
     },
     {
       "path": "app/chatgpt-auth.ts",
@@ -82,7 +110,7 @@
     },
     {
       "path": "app/mcp/route.ts",
-      "sha256": "63ed6478f0e3e4e4b1213199adf2d49c5c67fbc53c327b2cda52c71eacd0cdcf"
+      "sha256": "662df514022b9963e9c3675406a37a0068235169cbfc265f75cd6822479b535a"
     },
     {
       "path": "app/page.tsx",
@@ -110,7 +138,7 @@
     },
     {
       "path": "cloudflare-env.d.ts",
-      "sha256": "924f1d7c82f071da7b71a24e95d4cb17bba85c94b97b46ad61001f1534e24420"
+      "sha256": "6a5ff6b073f7f51b2a1c9b35ff52b4679ccf2e3df9a46b19b9de0727658becdf"
     },
     {
       "path": "components.json",
@@ -370,15 +398,19 @@
     },
     {
       "path": "db/schema.ts",
-      "sha256": "39c327d418bec9df9c3c7442689c8e143504d725a9eb7f85e89a331e32cac564"
+      "sha256": "d3bdd365a57483647d26384d2baeea12271644ea226f00a057ba5f275731557c"
     },
     {
       "path": "docs/cloud-tower-monitor.md",
       "sha256": "a799ac7aef158dd4c778e0549a22e671d4cac70fe49f6eb1ced396f62c1535a3"
     },
     {
+      "path": "docs/dashboard-editor-access.md",
+      "sha256": "363dd5595f20f374dd110eee75053e251d359020caa18483272303aac0012147"
+    },
+    {
       "path": "docs/dock-position-data.md",
-      "sha256": "e5ed42b692fa3d5965a1a98988e9319f0aa478f701de64ca88186288f00fcdfd"
+      "sha256": "857588b8b7d698c77b8573f489478d92eb2410a69139b131d0358f54b3847272"
     },
     {
       "path": "docs/lowering-eligibility.md",
@@ -389,8 +421,20 @@
       "sha256": "0841602bd48c4dc41763911f9f64997e2ab7e92fb645bcf09cdb47ac667d46bf"
     },
     {
+      "path": "docs/ntrip-status.md",
+      "sha256": "71a04bde772dabec33cdad6f3a1c28e4f69ef74566a4e40242eddd77cdb018dc"
+    },
+    {
+      "path": "docs/rtk-health.md",
+      "sha256": "b0aed636e7ae82374e72bbd8978c41a345b4c494361fc949e9deea8e17c31c75"
+    },
+    {
+      "path": "docs/rtk-status-saving.md",
+      "sha256": "5f097698ad8e13c5b16cab66495d33a6f1c49527f638d0a71a1f329459f9e5e3"
+    },
+    {
       "path": "docs/slack-lock-code-cleanup.md",
-      "sha256": "ec322e1af80670610fe7e4cd32115dc4bc2ce7e02c061e6717221b61a91b0247"
+      "sha256": "c6e3d41f9da4f79a31ebc1377130bb2d287055a336f52aebdab5e9679ad6b5be"
     },
     {
       "path": "docs/slack-test-routing.md",
@@ -401,8 +445,16 @@
       "sha256": "6e174e354abe0dbc21596fe89283ee1c66ad1fd3c8063ba23deb90ffdcf77412"
     },
     {
+      "path": "docs/survey-completion.md",
+      "sha256": "85baff96fcb2541a4e0c634f66a1e8a08c28db57b418f2d4eb6c965e03561444"
+    },
+    {
       "path": "docs/tower-cycle-threads.md",
-      "sha256": "8581ac630ff28718317d57cee3391406f71d32ac43570617df76119413a6d2b8"
+      "sha256": "d05fee1e3b0e023590fe2ca7fbf8a7c37fb0668ec83c952d4932c03bb98b7337"
+    },
+    {
+      "path": "docs/workflow-status.md",
+      "sha256": "100d2a7e622bd51f9c24797b37622a5a40951d0009a707eb3e3723ec95bf0a2a"
     },
     {
       "path": "drizzle.config.ts",
@@ -465,8 +517,20 @@
       "sha256": "f6a708a52ab05ee69abd222c432d61350e60e60d7772aaf5b035a0b9cc0fb8ff"
     },
     {
-      "path": "drizzle/meta/_journal.json",
-      "sha256": "f26cd06a7f0619973f315bd7d07e4d6cb273de610bb5f692edb31586d1557fcd"
+      "path": "drizzle/0014_survey_completion.sql",
+      "sha256": "5840c87612d9c13c82e7396ad8db71bd7410abe96d7b50606c87d806315435eb"
+    },
+    {
+      "path": "drizzle/0015_mature_proteus.sql",
+      "sha256": "a799e2f9f208eccdea7d7b945f726ea01fcdc203274167bfa79e40dbb5b9a501"
+    },
+    {
+      "path": "drizzle/0016_certain_vampiro.sql",
+      "sha256": "84d06b37aaa8b3a3c9a0bf81b9ce8e118350db6487b9285d105e16bb1960219e"
+    },
+    {
+      "path": "drizzle/0017_breezy_calypso.sql",
+      "sha256": "c43969c4c470cecf4a9d0cc5c63f75e1c2b84f582dc4745dfe3273cce22ef373"
     },
     {
       "path": "drizzle/meta/0000_snapshot.json",
@@ -525,6 +589,26 @@
       "sha256": "9940061e6397d11f38c370ba9a40003499754d60de292b094559049d3d422e15"
     },
     {
+      "path": "drizzle/meta/0014_snapshot.json",
+      "sha256": "752c7b082e3e1b82639cafface22fc6a7231df4eefa966b8d25612d1010e2569"
+    },
+    {
+      "path": "drizzle/meta/0015_snapshot.json",
+      "sha256": "814b34001e1a380af03cd78f5576ff24536baa23c9a1eaf53e88c951a3fe6078"
+    },
+    {
+      "path": "drizzle/meta/0016_snapshot.json",
+      "sha256": "c1c0b8e8ff7eee6ca0802875b80ad1ea1cef5a20ed355943ccd415f3d6c90c12"
+    },
+    {
+      "path": "drizzle/meta/0017_snapshot.json",
+      "sha256": "458449711eb8da0cb9ef167c11769fb1509933066afaf4d918a75962f0d7ab1a"
+    },
+    {
+      "path": "drizzle/meta/_journal.json",
+      "sha256": "a3d3addee1cbcb0f5535acec300970d4ca88130d25ec1a66ba4474618ec7c1c0"
+    },
+    {
       "path": "eslint.config.mjs",
       "sha256": "f22a254df7d934bbf9be499d3c969a13abb7f7f64c03f5967d0095cad81dfe06"
     },
@@ -562,11 +646,19 @@
     },
     {
       "path": "lib/dashboard-access.ts",
-      "sha256": "5a28323939fbb025b4c25b262c2fdfbcd546605443eb0e449568caf44dd67930"
+      "sha256": "a44f41618dddcc6bea7c0a9377ee112fab628e65fa4123f68ea6eac7ab13bbd6"
     },
     {
       "path": "lib/dashboard-editors.ts",
-      "sha256": "406745a69f6ec6e548b76482ef1a80dc125122fe89bc185cec2df0b7f364e5a0"
+      "sha256": "38d4ea983d6fc75b28e24136304501297f28ec26440424f74e78680c78e875ee"
+    },
+    {
+      "path": "lib/grafana-rtk-health.ts",
+      "sha256": "8e119e4eb14f6d59974c991c4c7349820071b9acaab1b64f02367b714beea39a"
+    },
+    {
+      "path": "lib/kafka-rtk-health.ts",
+      "sha256": "afd71ee4c8d07af52b22f2b05cc6e13c6784af6c1c90c07568987e6345e7692b"
     },
     {
       "path": "lib/lowering-eligibility.ts",
@@ -581,12 +673,16 @@
       "sha256": "8e6a83cf55d8fbdb6e83907906060aa95c2ad28588f5fb3f3a6e8013e3d61a41"
     },
     {
+      "path": "lib/rtk-health.ts",
+      "sha256": "6d6971f3410ed251a9bf9ff12dcdd076aa9313159b4e3165efc5cb8e46662cda"
+    },
+    {
       "path": "lib/rtk-tower-sql.ts",
-      "sha256": "424975a34ea09ae7c049d6b02ea91129defa89783963aac85b0193106b1a5a85"
+      "sha256": "ee008b07b0958edb5f53890c21fb64a4354ae751cd5b1d2bc7f0ac63dbaf8d19"
     },
     {
       "path": "lib/slack-lock-codes.ts",
-      "sha256": "7fde9e59aaa7d4df289a6add9b5f1ccdd9e3c56909d593cd914a47ab9860df8e"
+      "sha256": "5911c382b9d61c9f9bf57f04b8ef1c9a2bd22b5cb72b57f98ae02ad58d59ccc2"
     },
     {
       "path": "lib/slack-requesters.ts",
@@ -598,15 +694,15 @@
     },
     {
       "path": "lib/tower-monitor-sql.ts",
-      "sha256": "03eacc90af163321f37a71d5b9e2a951bcea7c3f890f05a184e034591739d461"
+      "sha256": "fe9687420f7354058c208318bf5f203ba2571f48da6bf45b9950f5d2a715016d"
     },
     {
       "path": "lib/tower-monitor.ts",
-      "sha256": "c98226058b568d00ba88d889b119e694bf7aa8479ae85c0c41ff08df5dbf411e"
+      "sha256": "f697ae1fdcd30b8333fc450e69e7fc578d05fd9463414a6559a4d89ca2a3e34d"
     },
     {
       "path": "lib/tower-observations.ts",
-      "sha256": "2b20e1fd0d8186cd8d154b1df56395360aa96ec8434af37e7cb0e6962eb1d22d"
+      "sha256": "ab52d0c7eb27a980621c9b70ad833edda6e7880a01fce8b5de14b06d004d2233"
     },
     {
       "path": "lib/utils.ts",
@@ -630,11 +726,11 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "6413d2efd4bb04483279d3b656c55cf692b3d48089c5dc2a673d25c563a49075"
+      "sha256": "dcd7e079f1675c4865689b0fac26f6a31a6d0e29997e4fb186ff11ff4b55fd8d"
     },
     {
       "path": "public/dashboard.html",
-      "sha256": "f03a37f70019ec5c754efc9f721504a56dc7024fc63ece068ea74a9c27687c93"
+      "sha256": "71e2aab4d3c4414da665dea312f5287aac2a09eae9102339f317e583622914b0"
     },
     {
       "path": "public/favicon.svg",
@@ -650,15 +746,11 @@
     },
     {
       "path": "public/styles.css",
-      "sha256": "7ed55f18fde55e913d52b5cdcfa673910670f381ad50d597201d4344a8628769"
+      "sha256": "97fc1fad6486c96104ba23a21d6f62a54731b1a00830aa93aa37abdd0849ab7f"
     },
     {
       "path": "public/window.svg",
       "sha256": "decf1cf7bb22b5c99c4857cfcd5718ce5465c4454166317589c83fc73df74b66"
-    },
-    {
-      "path": "README.md",
-      "sha256": "e9ec7fed1e498d11a3c0c9abedee8d5a4ed5e31843b145e6d51e209cae91a0d9"
     },
     {
       "path": "scripts/build-verified.sh",
@@ -713,6 +805,50 @@
       "sha256": "df86ebfc27d2f00860036658e933ac0ddd7b5f6879aa5d51218f0863c7e1fb60"
     },
     {
+      "path": "services/rtk-rate-consumer/.dockerignore",
+      "sha256": "5d5df6216cf53f49e1702d7fe09f57da810e53a1fa833da0562881b71d9a5814"
+    },
+    {
+      "path": "services/rtk-rate-consumer/.gitignore",
+      "sha256": "510ff2a201a5d29318934e7fa1227fb242b385fa24e07a08dd64522838e82006"
+    },
+    {
+      "path": "services/rtk-rate-consumer/Dockerfile",
+      "sha256": "0cf7450799cddbfffc17ef3cb5658edfb839ce53f338ab3982fc0542908ce42f"
+    },
+    {
+      "path": "services/rtk-rate-consumer/README.md",
+      "sha256": "2544f8fc8a3a42b51ff4c7e2279e1ee5ca9db1803d0c3a2652a6da33b21e48da"
+    },
+    {
+      "path": "services/rtk-rate-consumer/package-lock.json",
+      "sha256": "17ab99bf44c274d042d94e8dc4825357342d354a48447a09c7efcd3f6769666d"
+    },
+    {
+      "path": "services/rtk-rate-consumer/package.json",
+      "sha256": "115a9ff9c2dd4bafb71ab05fcdd6dba7b305fc1dff9b4f4c29660fdb73c48b4d"
+    },
+    {
+      "path": "services/rtk-rate-consumer/src/http.mjs",
+      "sha256": "33fbcff586985fab2e116aa47753d18e9e01f61f29bfcd9688d31cada178597a"
+    },
+    {
+      "path": "services/rtk-rate-consumer/src/json-adapter.mjs",
+      "sha256": "ce23caad48f54560f33a7c58f0b1e45a6b34becfbbb613e0270aa120ddee8b7a"
+    },
+    {
+      "path": "services/rtk-rate-consumer/src/rates.mjs",
+      "sha256": "affea13d241f7cfbd88740978d18598e914ef6924fc6240eff23616686fd64ca"
+    },
+    {
+      "path": "services/rtk-rate-consumer/src/server.mjs",
+      "sha256": "09fc5c606d4d75dbf6f2ce67f29b4cfe13eefca3dd2891838662236c6e744241"
+    },
+    {
+      "path": "services/rtk-rate-consumer/test/rates.test.mjs",
+      "sha256": "93ec92463720fbb1324d4a80d8dcada893244e99a7e00d9588c82b3b9e4c81a5"
+    },
+    {
       "path": "test/connector-context.test.mjs",
       "sha256": "14abd70a8096f4db904e7c33fa11d2802ecb8b939f5969dd74df9742f30c0b1b"
     },
@@ -721,76 +857,60 @@
       "sha256": "812190e89b3646b0f1cd309e939bf60e749bf6227acad3db767e5fb5d8a7d3ab"
     },
     {
+      "path": "test/grafana-rtk-health.test.mjs",
+      "sha256": "8d11d6be5102e745e125eb30769329dccef16ab28745b6ff974a2858fa6ea834"
+    },
+    {
+      "path": "test/kafka-rtk-health.test.mjs",
+      "sha256": "2bfdda7d55f6b81f1848ddac97df12101084820e7b0927b00ea5fcc0095a8f5d"
+    },
+    {
       "path": "test/live-tower-refresh.test.mjs",
-      "sha256": "0e296b9098d220b02dc622980165c0be2d2d7db869395cb32ed99ed34c089ec4"
+      "sha256": "d55e73912b80d8c137b6dadb97cfa97c77ca1c5df294e856d62b4507d9a844cd"
     },
     {
       "path": "test/lowering-request.test.mjs",
-      "sha256": "0a2699e9a3c874b6fac65abd22df89903a4236127d0505dd8b11ea304d6e2cd5"
+      "sha256": "fc6e432dd0b58e043222bdb02ffe0c2234c0ac2e1bef08c24f64ede22a372638"
+    },
+    {
+      "path": "test/rtk-health.test.mjs",
+      "sha256": "5c15673bfdf92d129286f8d91b8e1b52b22fe4adc0722669010506e6ecc3314b"
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",
-      "sha256": "a04ffcda168742b826833c7160fc6e78c95a9c5f6f33b1982cef87e3ab41b4c1"
+      "sha256": "0b622770c0c1313bbac236507a9344ee2d4a24ac014f2c9b144c7ff6aca938f9"
+    },
+    {
+      "path": "test/rtk-status-save.test.mjs",
+      "sha256": "14c5a250e1a8b7b5e48cc049ad1b30d76f3558ffccb11f5f164ae7b6543224e2"
     },
     {
       "path": "test/snowflake-result.test.mjs",
       "sha256": "7da7ba7d78ac8c1ec753e6b54dc71b49cee15a37bde5b660b059430aab0c8e67"
     },
     {
+      "path": "test/survey-activation.test.mjs",
+      "sha256": "7884337419d4ee11f9861ec6ed5890f74182a1a33817238296017982e280d73d"
+    },
+    {
       "path": "test/tower-observations.test.mjs",
-      "sha256": "ae72979b3d9886a56571cdf2e66d078a307d0f0ca700a51e3f4f0ed1c89f34d0"
+      "sha256": "976e101c68766f79ab5639750d008643f96dfbc34841261b2d55db801a3799b3"
     },
     {
       "path": "tsconfig.json",
       "sha256": "7199c6e4e400921e8049729840165a39f1476fa97901bed00239e7697bfe8da4"
     },
     {
-      "path": "vendor/shadcn-tailwind-4.13.0.css",
-      "sha256": "bc7d83425702955b4cb67cb14ede9d603f9d912376d57a2d81d661094d2a782a"
-    },
-    {
       "path": "vendor/shadcn-tailwind-4.13.0.LICENSE.md",
       "sha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f"
     },
     {
+      "path": "vendor/shadcn-tailwind-4.13.0.css",
+      "sha256": "bc7d83425702955b4cb67cb14ede9d603f9d912376d57a2d81d661094d2a782a"
+    },
+    {
       "path": "vite.config.ts",
       "sha256": "6f6d890794fbe23f3e35cceb327f49d5977432a5aaf715e040a6408932da395b"
-    },
-    {
-      "path": "docs/workflow-status.md",
-      "sha256": "8e0ffa8ed0f9b904da274179a277f8080f9974f220d85dd1608205972ae754e8"
-    },
-    {
-      "path": "docs/survey-completion.md",
-      "sha256": "d5512755e124c2bba8805c9ff7dc94fd001c639d4575b20bc982937e1d510769"
-    },
-    {
-      "path": "drizzle/0014_survey_completion.sql",
-      "sha256": "5840c87612d9c13c82e7396ad8db71bd7410abe96d7b50606c87d806315435eb"
-    },
-    {
-      "path": "drizzle/meta/0014_snapshot.json",
-      "sha256": "752c7b082e3e1b82639cafface22fc6a7231df4eefa966b8d25612d1010e2569"
-    },
-    {
-      "path": "app/api/rtk-health/route.ts",
-      "sha256": "add3db9b98a1deedd893e6553a0ce7c189043925a0939a943a7b9237a45bf95a"
-    },
-    {
-      "path": "docs/rtk-health.md",
-      "sha256": "aaa585eba9e2e31924199fc06ee050e3c195bbb1f36ac134f2862b6d3d05ceab"
-    },
-    {
-      "path": "lib/rtk-health.ts",
-      "sha256": "13eb1fb2923283c981cb753ec7ca1d20213bf0aca8e519c2ff420df44d879013"
-    },
-    {
-      "path": "test/rtk-health.test.mjs",
-      "sha256": "8818bd33bbfb220b2f44f236d7a836ae357291c64e4d18b535594e734903ff0f"
     }
-  ],
-  "documentationCorrections": [
-    "docs/cloud-tower-monitor.md",
-    "docs/slack-lock-code-cleanup.md"
   ]
 }

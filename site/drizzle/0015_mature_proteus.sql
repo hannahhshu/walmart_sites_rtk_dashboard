@@ -1,0 +1,1 @@
+ALTER TABLE `tower_overrides` ADD `ntrip_status` text;

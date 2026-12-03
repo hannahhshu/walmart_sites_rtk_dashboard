@@ -4,6 +4,7 @@ export const dashboardEditorGrants = sqliteTable("dashboard_editor_grants", {
   email: text("email").primaryKey(),
   addedBy: text("added_by").notNull(),
   addedAt: integer("added_at").notNull(),
+  active: integer("active").notNull().default(0),
 });
 
 export const towerOverrides = sqliteTable("tower_overrides", {
@@ -13,6 +14,8 @@ export const towerOverrides = sqliteTable("tower_overrides", {
   rtkLocalIp: text("rtk_local_ip"),
   rtkComputerName: text("rtk_computer_name"),
   rtkStatus: text("rtk_status"),
+  ntripStatus: text("ntrip_status"),
+  surveyActivation: text("survey_activation"),
   updatedAt: text("updated_at").notNull(),
 });
 

@@ -19,7 +19,7 @@ function database() {
   return env.DB;
 }
 
-async function slack(method: "chat.postMessage" | "chat.update" | "chat.delete" | "auth.test", payload: object) {
+async function slack(method: "chat.postMessage" | "chat.update" | "chat.delete" | "auth.test" | "reactions.add", payload: object) {
   const token = await env.SECRET_SLACK_BOT_TOKEN?.get();
   if (!token?.startsWith("xoxb-")) throw new Error("Slack bot token is unavailable.");
   const response = await fetch(`https://slack.com/api/${method}`, {
@@ -32,21 +32,25 @@ async function slack(method: "chat.postMessage" | "chat.update" | "chat.delete" 
     const code = typeof result.error === "string" && /^[a-z_]+$/.test(result.error) ? result.error : "request_failed";
     // Already-deleted messages are a successful cleanup retry.
     if (method === "chat.delete" && code === "message_not_found") return result;
+    if (method === "reactions.add" && code === "already_reacted") return result;
     throw new Error(`Slack ${code}.`);
   }
   return result;
 }
 
-async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL, confirmationActorId?: string, codeRequesterId?: string, codeRequesterName?: string, completionId?: string) {
+async function post(text: string, parentTs?: string, allowMentions = false, confirmationId?: string, surveyId?: string, channelId = CHANNEL, confirmationActorId?: string, codeRequesterId?: string, codeRequesterName?: string, completionId?: string, codeDeletionNotice?: string, codeRtkStatusReminderActorId?: string) {
   if (!KNOWN_CHANNELS.has(channelId)) throw new Error("Invalid Slack destination.");
   if (confirmationActorId && !/^[UW][A-Z0-9]{8,}$/.test(confirmationActorId)) throw new Error("Invalid confirmation actor.");
   if (codeRequesterId && !/^[UW][A-Z0-9]{8,}$/.test(codeRequesterId)) throw new Error("Invalid requester ID.");
+  if (codeRtkStatusReminderActorId && !/^[UW][A-Z0-9]{8,}$/.test(codeRtkStatusReminderActorId)) throw new Error("Invalid RTK status reminder actor.");
   const safeRequesterName = (codeRequesterName || "Requester").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  const greeting = confirmationActorId ? `${codeRequesterId ? `<@${codeRequesterId}>` : safeRequesterName}, here is the lock code for your requested tower.` : undefined;
-  const confirmation = confirmationActorId ? `<@${confirmationActorId}> confirmed NTRIP was disabled for this tower.` : undefined;
+  const greeting = confirmationActorId ? `${codeRequesterId ? `<@${codeRequesterId}>` : safeRequesterName}` : undefined;
+  const codeRtkStatusReminder = codeRtkStatusReminderActorId ? `<@${codeRtkStatusReminderActorId}>, please update this tower’s RTK Status to “Not active” in the dashboard now that NTRIP is disabled.` : undefined;
   const result = await slack("chat.postMessage", {
-    channel: channelId, text: greeting ? greeting + "\n\n" + text + "\n\n" + confirmation : text, mrkdwn: allowMentions, unfurl_links: false, unfurl_media: false,
-    blocks: [...(greeting ? [{type:"section",text:{type:"mrkdwn",text:greeting}}] : []), { type: "section", text: allowMentions ? { type: "mrkdwn", text } : { type: "plain_text", text, emoji: false } }, ...(confirmation ? [{type:"section",text:{type:"mrkdwn",text:confirmation}}] : []),
+    channel: channelId, text: (greeting ? greeting + "\n\n" + text : text) + (codeRtkStatusReminder ? "\n\n" + codeRtkStatusReminder : "") + (codeDeletionNotice ? "\n\n" + codeDeletionNotice : ""), mrkdwn: allowMentions, unfurl_links: false, unfurl_media: false,
+    blocks: [...(greeting ? [{type:"section",text:{type:"mrkdwn",text:greeting}}] : []), { type: "section", text: allowMentions ? { type: "mrkdwn", text } : { type: "plain_text", text, emoji: false } },
+      ...(codeRtkStatusReminder ? [{type:"section",text:{type:"mrkdwn",text:codeRtkStatusReminder}}] : []),
+      ...(codeDeletionNotice ? [{type:"section",text:{type:"plain_text",text:codeDeletionNotice,emoji:false}}] : []),
       ...(confirmationId ? [{type: "actions", elements: [
         {type: "button", text: {type: "plain_text", text: "Confirm NTRIP disabled"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
         {type: "button", text: {type: "plain_text", text: "Cancel request"}, url: `https://walmart-dds-towers.zipline.chatgpt.site/?ntripRequest=${confirmationId}`},
@@ -113,9 +117,9 @@ export async function pendingNtripApprovals(actorEmail: string, verifiedCanConfi
   const email = actorEmail.trim().toLowerCase();
   const editor = await hasDashboardEditAccess(email);
   const viewAll = editor || (verifiedCanConfirm ?? await canConfirmNtrip(email));
-  const { results } = await database().prepare("SELECT a.id, a.parent_ts AS parentTs, a.tower_id AS towerId, a.site_name AS siteName, a.requester, a.requester_email AS requesterEmail, a.created_at AS createdAt, a.status, a.cancelled_at AS cancelledAt, t.lowered_at AS loweredAt FROM tower_ntrip_approvals a LEFT JOIN tower_lowering_threads t ON t.parent_ts = a.parent_ts WHERE a.status NOT IN ('sent','cancelled') AND (? = 1 OR a.requester_email = ?) ORDER BY a.created_at DESC LIMIT 200")
+  const { results } = await database().prepare("SELECT a.id, a.parent_ts AS parentTs, a.tower_id AS towerId, a.site_name AS siteName, a.requester, a.requester_email AS requesterEmail, a.created_at AS createdAt, a.confirmed_at AS confirmedAt, a.status, a.cancelled_at AS cancelledAt, t.lowered_at AS loweredAt FROM tower_ntrip_approvals a LEFT JOIN tower_lowering_threads t ON t.parent_ts = a.parent_ts WHERE a.status NOT IN ('sent','cancelled') AND (? = 1 OR a.requester_email = ?) ORDER BY a.created_at DESC LIMIT 200")
     .bind(viewAll ? 1 : 0, email)
-    .all<{id:string; parentTs:string; towerId:string; siteName:string; requester:string; requesterEmail:string|null; createdAt:number; status:string; cancelledAt:number|null; loweredAt:number|null}>();
+    .all<{id:string; parentTs:string; towerId:string; siteName:string; requester:string; requesterEmail:string|null; createdAt:number; confirmedAt:number|null; status:string; cancelledAt:number|null; loweredAt:number|null}>();
   return results.map(({requesterEmail, cancelledAt, loweredAt, ...row}) => ({...row,
     confirmable: row.status === "pending" && Date.now() - row.createdAt <= 24 * 60 * 60_000,
     canCancel: (editor || requesterEmail === email) && loweredAt === null && (row.status === "pending" || row.status === "cancel_failed" || (row.status === "cancelling" && (cancelledAt || 0) < Date.now() - 60_000)),
@@ -161,7 +165,7 @@ async function updateConfirmedNtripRequest(parentTs:string, approval:ConfirmedRe
     const requester = requesterId ? `<@${requesterId}>` : escape(approval.requester);
     const confirmerId = approval.confirmed_by ? await resolveRequesterSlackId(approval.confirmed_by) : undefined;
     const confirmer = confirmerId ? `<@${confirmerId}>` : approval.confirmed_by ? escape(approval.confirmed_by) : "an authorized resurveyor";
-    const text = `Tower lowering request\n\nTower ${approval.tower_id} at ${escape(approval.site_name)}.\n\nRequested by: ${requester}\n\nNTRIP disabled — confirmed by ${confirmer}. Lock code posted in this thread.`;
+    const text = `Tower lowering request\n\nTower ${approval.tower_id} at ${escape(approval.site_name)}.\n\nRequested by: ${requester}\n\nNTRIP disabled — confirmed by ${confirmer}. Lock code posted in this thread.\n\n${confirmer}, please change this tower’s RTK Status to “Not active” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>.`;
     // Replace the exact parent, including all blocks, so neither action remains.
     // This update is safe to repeat and never reposts the code or changes timers.
     await slack("chat.update", {channel:CHANNEL,ts:parentTs,text,
@@ -219,7 +223,7 @@ async function releaseApprovedLockCode(towerId: string, siteName: string, parent
   let codeTs: string;
   try {
     const requesterId = requesterEmail ? await resolveRequesterSlackId(requesterEmail) : undefined;
-    codeTs = await post(`Lock code for tower ${towerId} at ${siteName}:\n${row.lock_code}\n\nThis lock-code message will be removed in 3–4 hours.`, parentTs, false, undefined, undefined, CHANNEL, actorSlackId, requesterId, requesterName);
+    codeTs = await post(`Lock code: ${row.lock_code}`, parentTs, false, undefined, undefined, CHANNEL, actorSlackId, requesterId, requesterName, undefined, "This message will be deleted in 3 hours.", actorSlackId);
   } catch {
     await db.prepare("UPDATE slack_lock_code_messages SET last_error = ? WHERE id = ?")
       .bind("Code delivery not confirmed; inspect the original thread before retrying.", id).run();
@@ -394,13 +398,17 @@ export async function getSurveyClaim(id:string, actorUserId:string) {
     slackUrl:`https://flyzipline.enterprise.slack.com/archives/${row.channel_id}/p${parentTs.replace('.', '')}`};
 }
 
+function surveyAssignmentText(slackId:string) {
+  return `Surveyor = <@${slackId}>\nPlease change RTK Status to “Surveying in progress” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>.\n\n${MX_LEADS}, please create a work order and assign it to <@${slackId}>.\nShare the work order link in this thread.`;
+}
+
 async function updateSurveyClaimMessage(row:SurveyRow) {
   if (!row.claimed_slack_id || !/^[UW][A-Z0-9]{8,}$/.test(row.claimed_slack_id)) throw new Error("Invalid survey owner.");
   const text = row.reminder_text || `RTK survey requested for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g, ' ')}.`;
-  const assigned = row.id.startsWith("test-survey:") ? `THIS IS A TEST — Survey volunteer: <@${row.claimed_slack_id}>. Do not create a real work order.` : `Survey volunteer: <@${row.claimed_slack_id}>. ${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Share the work-order link in this thread. When starting the survey, set RTK Status to “Surveying in progress” on the dashboard.`;
-  // Updating this exact bot reminder is idempotent; the claim action is removed.
-  await slack("chat.update", {channel:row.channel_id, ts:row.reminder_ts, text:text+"\n\n"+assigned,
-    blocks:[{type:"section",text:{type:"mrkdwn",text}}, {type:"context",elements:[{type:"mrkdwn",text:assigned}]}]});
+  // Remove the claim action without repeating the assignment or pinging anyone.
+  // The assignment and work-order instructions appear only in the immediate reply.
+  await slack("chat.update", {channel:row.channel_id, ts:row.reminder_ts, text,
+    blocks:[{type:"section",text:{type:"mrkdwn",text}}]});
 }
 
 export async function claimSurvey(id:string, actor:{userId:string; email:string; displayName:string; slackId:string}) {
@@ -438,8 +446,8 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
     }
   }
   try {
-    const site = row.site_name.replace(/[<>&\r\n]/g,' ');
-    const notice = row.id.startsWith("test-survey:") ? `THIS IS A TEST — <@${row.claimed_slack_id}> has volunteered for this synthetic survey. The claim and thread reply work; do not create a real work order or move a tower.` : `<@${row.claimed_slack_id}> has volunteered for the RTK survey of tower ${row.tower_id} at ${site}.\n\n${MX_LEADS}, please create a Zerp work order and assign it to <@${row.claimed_slack_id}>. Please share the work-order link in this thread.\n\n<@${row.claimed_slack_id}>, when starting the survey, set RTK Status to “Surveying in progress” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>.`;
+
+    const notice = row.id.startsWith("test-survey:") ? `THIS IS A TEST — <@${row.claimed_slack_id}> has volunteered for this synthetic survey. The claim and thread reply work; do not create a real work order or move a tower.` : surveyAssignmentText(row.claimed_slack_id!);
     const ts = await post(notice,row.parent_ts,true,undefined,undefined,row.channel_id);
     await db.prepare("UPDATE tower_survey_followups SET claim_notice_ts = ?, claim_notice_state = 'sent' WHERE id = ?").bind(ts,id).run();
   } catch (error) {
@@ -453,10 +461,20 @@ export async function claimSurvey(id:string, actor:{userId:string; email:string;
 
 async function updateCompletedSurveyMessages(row:SurveyRow) {
   const testOnly=row.id.startsWith("test-survey:");
-  const text=`${testOnly?"THIS IS A TEST — ":""}✅ *Survey completed*\n\n<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.${testOnly?" No equipment or status changes are needed.":" Please set this tower’s RTK Status to Active on the dashboard."}`;
-  for(const ts of new Set([row.reminder_ts,row.followup_ts].filter((ts):ts is string=>Boolean(ts)))) {
-    await slack("chat.update",{channel:row.channel_id,ts,text,blocks:[{type:"section",text:{type:"mrkdwn",text}}]});
+  const text=`${testOnly?"THIS IS A TEST — ":""}*Survey completed*\n\n<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.${testOnly?" No equipment or status changes are needed.":` <@${row.completed_slack_id}>, please update RTK Status on the dashboard based on NTRIP: choose “Active” if NTRIP is enabled, or “Not active, survey completed” if the survey is complete and NTRIP remains disabled. If NTRIP status is unclear, confirm it before changing RTK Status.`}`;
+  const failures:string[]=[];
+  try {
+    await slack("reactions.add",{channel:row.channel_id,timestamp:row.parent_ts,name:"white_check_mark"});
+  } catch(error) {
+    failures.push(error instanceof Error && error.message === "Slack missing_scope."
+      ? "The completion reaction requires the Slack bot’s reactions:write permission."
+      : "The completion reaction could not be added; retry this confirmation to repair it.");
   }
+  for(const ts of new Set([row.reminder_ts,row.followup_ts].filter((ts):ts is string=>Boolean(ts)))) {
+    try { await slack("chat.update",{channel:row.channel_id,ts,text,blocks:[{type:"section",text:{type:"mrkdwn",text}}]}); }
+    catch { failures.push("Old Slack buttons could not be removed; their links cannot duplicate closure."); }
+  }
+  if(failures.length)throw new Error([...new Set(failures)].join(" "));
 }
 
 export async function completeSurvey(id:string,actor:{userId:string;email:string;displayName:string;slackId:string}) {
@@ -470,7 +488,7 @@ export async function completeSurvey(id:string,actor:{userId:string;email:string
   if(row.completed_by) {
     if(row.completion_notice_state==='sent') {
       try{await updateCompletedSurveyMessages(row);return {completed:true,alreadyCompleted:true};}
-      catch{return {completed:true,alreadyCompleted:true,warning:"Survey closure is saved. Slack buttons could not be updated; the old links cannot close it again."};}
+      catch(error){return {completed:true,alreadyCompleted:true,warning:"Survey closure is saved. "+(error instanceof Error?error.message:"Slack completion markers could not be updated.")};}
     }
     if(row.completed_by!==actor.userId || row.completion_notice_state!=='retryable')return {completed:true,alreadyCompleted:true,warning:"This survey is closed. Slack delivery is in progress or uncertain; check its thread before retrying."};
     const retry=await db.prepare("UPDATE tower_survey_followups SET completion_notice_state='sending' WHERE id=? AND completed_by=? AND completion_notice_state='retryable'").bind(id,actor.userId).run();
@@ -487,7 +505,7 @@ export async function completeSurvey(id:string,actor:{userId:string;email:string
   }
   try {
     const testOnly=row.id.startsWith('test-survey:');
-    const text=`${testOnly?"THIS IS A TEST — ":""}✅ *Survey completed*\n\n<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.\n\n${testOnly?"No real survey, work order or dashboard status change is required.":`<@${row.completed_slack_id}>, please change this tower’s RTK Status to “Active” on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard>. This tower’s RTK survey is complete.`}`;
+    const text=`${testOnly?"THIS IS A TEST — ":""}*Survey completed*\n\n<@${row.completed_slack_id}> completed and closed the RTK survey for tower ${row.tower_id} at ${row.site_name.replace(/[<>&\r\n]/g,' ')}.\n\n${testOnly?"No real survey, work order or dashboard status change is required.":`<@${row.completed_slack_id}>, please update RTK Status on the <https://walmart-dds-towers.zipline.chatgpt.site/|dashboard> based on NTRIP: choose “Active” if NTRIP is enabled, or “Not active, survey completed” if the survey is complete and NTRIP remains disabled. If NTRIP status is unclear, confirm it before changing RTK Status.`}`;
     const ts=await post(text,row.parent_ts,true,undefined,undefined,row.channel_id);
     await db.prepare("UPDATE tower_survey_followups SET completion_notice_ts=?,completion_notice_state='sent' WHERE id=?").bind(ts,id).run();row.completion_notice_state='sent';
   } catch(error) {
@@ -496,7 +514,7 @@ export async function completeSurvey(id:string,actor:{userId:string;email:string
     return {completed:true,warning:definitive?"Survey closure is saved, but Slack rejected the notification. The same closer can retry after bot access is fixed.":"Survey closure is saved, but Slack delivery could not be confirmed. Check the thread; do not repost."};
   }
   try{await updateCompletedSurveyMessages(row);return {completed:true};}
-  catch{return {completed:true,warning:"Survey closure is saved and posted. Old Slack buttons could not be removed; their links cannot duplicate closure."};}
+  catch(error){return {completed:true,warning:"Survey closure is saved and posted. "+(error instanceof Error?error.message:"Slack completion markers could not be updated.")};}
 }
 
 // Owner-triggered fixtures never enter the operational monitor or touch equipment.
@@ -553,7 +571,7 @@ export async function towerWorkflowStatus() {
     const a=approvals.results.find(a=>a.tower_id===f.tower_id);
     if(a && a.created_at>f.reminded_at)continue;
     const parentTs=await canonicalSurveyParent(f.tower_id,f.parent_ts,f.id,f.reminded_at);
-    if(f.completed_at){result[f.tower_id]={requestId:a?.id||null,label:"Survey completed / closed",tone:"confirmed",detail:(f.completed_name||"An RTK resurveyor")+" closed the survey · set RTK Status to Active",parentTs,updatedAt:f.completed_at,completedAt:f.completed_at};continue;}
+    if(f.completed_at){result[f.tower_id]={requestId:a?.id||null,label:"Survey completed / closed",tone:"confirmed",detail:(f.completed_name||"An RTK resurveyor")+" closed the survey · update RTK Status based on NTRIP",parentTs,updatedAt:f.completed_at,completedAt:f.completed_at};continue;}
     result[f.tower_id]={requestId:a?.id||null,label:f.claimed_at?"Survey claimed":"Needs resurvey",tone:f.claimed_at?"assigned":"waiting",
       detail:f.claimed_at ? (f.claimed_name||"A resurveyor")+" volunteered · MX work order still required" : "Waiting for an RTK resurveyor to volunteer",
       volunteerSlackId:f.claimed_slack_id||null,surveyId:f.id,parentTs,updatedAt:f.claimed_at||f.reminded_at,

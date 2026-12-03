@@ -1,5 +1,8 @@
 # Survey volunteering
 
+Current operational overview: [manager guide](../../docs/MANAGER_HANDOFF.md). Some dated sections below describe superseded implementation decisions; use the manager guide and current code for roles, timers, lowering eligibility and active integrations.
+
+
 New raised-survey reminders include an “I’ll do this survey” Slack URL button. It opens the signed-in dashboard at an exact survey-cycle ID. Opening the link and GET requests are read-only. The visitor explicitly confirms with a same-origin POST before anything is saved or posted.
 
 The server derives the actor’s stable Sites user ID from getChatGPTUser and resolves the authenticated work email to a verified Slack user through the existing directory lookup/fallback. No client-supplied person, Slack ID, tower, or channel is accepted. Only signed-in current @rtk-resurveyors members with a strictly verified Slack identity can volunteer. Group membership also grants dashboard editing and NTRIP confirmation; the claim itself grants no extra permissions.

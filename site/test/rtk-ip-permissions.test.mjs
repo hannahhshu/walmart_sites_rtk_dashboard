@@ -11,42 +11,19 @@ import { isDashboardEditor, dashboardAccessManagers } from '../lib/dashboard-acc
 
 const editorRequest=(body,origin='https://site.test')=>new Request('https://site.test/api/dashboard-editors',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});
 
-test('editor grants reject anonymous users, viewers, cross-origin requests and forged roles',async()=>{
+test('group members add editors explicitly while old grants remain inactive and added editors cannot manage access',async()=>{
  const h=harness();try{
-  assert.equal((await h.add(editorRequest({email:'new.editor@flyzipline.com'}))).status,401);
-  h.setUser('viewer@flyzipline.com');assert.equal((await h.add(editorRequest({email:'new.editor@flyzipline.com'}))).status,403);
-  assert.equal((await h.editors()).status,403);
-  h.setUser('hannah.shu@flyzipline.com');assert.equal((await h.add(editorRequest({email:'new.editor@flyzipline.com'},'https://evil.test'))).status,403);
-  for(const body of [null,[],{email:'new.editor@flyzipline.com',role:'admin'},{email:'new.editor@flyzipline.com',addedBy:'fake'}, {email:'outside@example.com'},{email:'bad email@flyzipline.com'},{email:42}]) assert.equal((await h.add(editorRequest(body))).status,400);
-  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,0);
- }finally{h.db.close()}
-});
-
-test('all original editors can manage access; additions are normalized, audited and idempotent',async()=>{
- const h=harness();try{
-  for(const email of dashboardAccessManagers()) {
-   h.setUser(email);assert.equal((await h.editors()).status,200);
-   assert.equal((await h.add(editorRequest({email}))).status,200);
-  }
-  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,0);
-  h.setUser('pavani.tenneti@flyzipline.com');let result=await h.add(editorRequest({email:' NEW.EDITOR@FLYZIPLINE.COM '}));
-  assert.equal(result.status,200);assert.equal((await result.json()).email,'new.editor@flyzipline.com');
-  h.setUser('jared.johnson@flyzipline.com');assert.equal((await h.add(editorRequest({email:'new.editor@flyzipline.com'}))).status,200);
-  const rows=h.db.prepare('SELECT * FROM dashboard_editor_grants').all();assert.equal(rows.length,1);assert.equal(rows[0].added_by,'pavani.tenneti@flyzipline.com');assert.ok(rows[0].added_at>0);
-  const list=await(await h.editors()).json();assert.equal(list.editors.length,18);assert.equal(list.editors.find(item=>item.email==='new.editor@flyzipline.com').canManageAccess,false);
- }finally{h.db.close()}
-});
-
-test('saved editor grants enable field editing but never grant access management',async()=>{
- const h=harness();try{
-  h.setUser('hannah.shu@flyzipline.com');await h.add(editorRequest({email:'new.editor@flyzipline.com'}));
-  h.setUser(' NEW.EDITOR@FLYZIPLINE.COM ');assert.equal((await(await h.get()).json()).canEdit,true);
-  assert.equal((await h.patch(request({rtkLocalIp:'192.168.1.10',networkSwitch:'22',lockCode:'fixture-code',rtkStatus:'Down'}),context)).status,200);
-  assert.equal(h.db.prepare('SELECT rtk_local_ip FROM tower_overrides').get().rtk_local_ip,'192.168.1.10');
-  assert.equal((await h.editors()).status,403);
-  assert.equal((await h.add(editorRequest({email:'another.editor@flyzipline.com'}))).status,403);
-
-  assert.equal((await h.patch(request({rtkComputerName:'forbidden'}),context)).status,400);
+  assert.equal((await h.add(editorRequest({email:'new@flyzipline.com'}))).status,401);
+  h.setUser('viewer@flyzipline.com');assert.equal((await h.editors()).status,403);assert.equal((await h.add(editorRequest({email:'new@flyzipline.com'}))).status,403);
+  h.db.prepare('INSERT INTO dashboard_editor_grants (email,added_by,added_at) VALUES (?,?,?)').run('old.editor@flyzipline.com','hannah.shu@flyzipline.com',1);h.setUser('old.editor@flyzipline.com');assert.equal((await(await h.get()).json()).canEdit,false);assert.equal((await h.patch(request({rtkStatus:'Active'}),context)).status,403);
+  h.setUser('hannah.shu@flyzipline.com');assert.equal((await(await h.editors()).json()).canManage,true);assert.deepEqual((await(await h.editors()).json()).editors,[]);
+  assert.equal((await h.add(editorRequest({email:'new@flyzipline.com'},'https://evil.test'))).status,403);
+  for(const body of [null,[],{email:'x@elsewhere.com'},{email:'new@flyzipline.com',role:'admin'}])assert.equal((await h.add(editorRequest(body))).status,400);
+  assert.equal((await h.add(editorRequest({email:' NEW.EDITOR@FLYZIPLINE.COM '}))).status,200);
+  h.setUser('new.editor@flyzipline.com');assert.equal((await(await h.get()).json()).canEdit,true);assert.equal((await h.patch(request({networkSwitch:'10'}),context)).status,200);assert.equal((await h.editors()).status,403);assert.equal((await h.add(editorRequest({email:'another@flyzipline.com'}))).status,403);
+  assert.equal(h.db.prepare('SELECT active FROM dashboard_editor_grants WHERE email=?').get('old.editor@flyzipline.com').active,0);
+  h.setUser('hannah.shu@flyzipline.com');await h.add(editorRequest({email:'old.editor@flyzipline.com'}));h.setUser('old.editor@flyzipline.com');assert.equal((await(await h.get()).json()).canEdit,true);
+  h.setUser('hannah.shu@flyzipline.com');h.setGroupMembers([]);assert.equal((await h.add(editorRequest({email:'another@flyzipline.com'}))).status,403);
  }finally{h.db.close()}
 });
 
@@ -56,8 +33,11 @@ function harness() {
   db.exec(fs.readFileSync(new URL('../drizzle/0004_editable_rtk_local_ip.sql', import.meta.url), 'utf8'));
   db.exec(fs.readFileSync(new URL('../drizzle/0005_editable_rtk_computer_name.sql', import.meta.url), 'utf8'));
   db.exec(fs.readFileSync(new URL('../drizzle/0010_dashboard_editor_grants.sql', import.meta.url), 'utf8'));
+  db.exec(fs.readFileSync(new URL('../drizzle/0015_mature_proteus.sql', import.meta.url), 'utf8'));
+  db.exec(fs.readFileSync(new URL('../drizzle/0016_certain_vampiro.sql', import.meta.url), 'utf8'));
+  db.exec(fs.readFileSync(new URL('../drizzle/0017_breezy_calypso.sql', import.meta.url), 'utf8'));
   let user;
-  const groupMembers=new Set();
+  const groupMembers=new Set(['hannah.shu@flyzipline.com','gio.baena@flyzipline.com','evan.britton@flyzipline.com','johnny.axtell@flyzipline.com','pavani.tenneti@flyzipline.com','stephen.quinlan@flyzipline.com','tom.pooler@flyzipline.com']);
   const env = { DB: { prepare(sql) {
     const stmt = db.prepare(sql);
     const wrap=(args=[])=>({bind(...values){return wrap(values)},async run(){return stmt.run(...args)},async first(){return stmt.get(...args)||null},async all(){return {results:stmt.all(...args)}}});return wrap();
@@ -119,7 +99,7 @@ test('authorized IP save persists, supports clearing and preserves other fields'
 test('IP validation rejects malformed values and accepts IPv6 for existing editors', async () => {
   const h=harness();
   try {
-    h.setUser('jared.johnson@flyzipline.com');
+    h.setUser('gio.baena@flyzipline.com');
     for (const value of ['999.1.2.3','http://192.168.1.1','not an IP',42,null]) {
       assert.equal((await h.patch(request({rtkLocalIp:value}),context)).status,400);
     }
@@ -145,24 +125,52 @@ test('supplied site computer names are read-only even for editors', async()=>{
 });
 
 
-test('requested additional dashboard editors can save fields while computer names remain read-only',async()=>{
- const h=harness();
- try {
-   for(const email of ['eddy.ceniceros@flyzipline.com','owome.bernard@flyzipline.com','marshall.crabtree@flyzipline.com','hunter.norrie@flyzipline.com','jacob.diaz@flyzipline.com','lloyd.smith@flyzipline.com','evan.britton@flyzipline.com','justin.barlage@flyzipline.com','jared.johnson@flyzipline.com','tom.pooler@flyzipline.com','matthew.galofaro@flyzipline.com','mark.truty@flyzipline.com']) {
-     h.setUser(email);
-     assert.equal((await h.patch(request({networkSwitch:'22'}),context)).status,200,email);
-     assert.equal((await (await h.get()).json()).canEdit,true,email);
-     assert.equal((await h.patch(request({rtkComputerName:'changed'}),context)).status,400,email);
-   }
-   h.setUser('unlisted@flyzipline.com');
-   assert.equal((await h.patch(request({networkSwitch:'22'}),context)).status,403);
- }finally{h.db.close();}
+test('only the seven group members edit; all former individual editors are read-only',async()=>{
+ const h=harness();try{
+  for(const email of ['hannah.shu@flyzipline.com','gio.baena@flyzipline.com','evan.britton@flyzipline.com','johnny.axtell@flyzipline.com','pavani.tenneti@flyzipline.com','stephen.quinlan@flyzipline.com','tom.pooler@flyzipline.com']){
+   h.setUser(email);assert.equal((await h.patch(request({networkSwitch:'22'}),context)).status,200,email);assert.equal((await(await h.get()).json()).canEdit,true,email);
+  }
+  for(const email of ['eddy.ceniceros@flyzipline.com','owome.bernard@flyzipline.com','marshall.crabtree@flyzipline.com','hunter.norrie@flyzipline.com','jacob.diaz@flyzipline.com','lloyd.smith@flyzipline.com','justin.barlage@flyzipline.com','jared.johnson@flyzipline.com','matthew.galofaro@flyzipline.com','mark.truty@flyzipline.com','ray.burris@flyzipline.com']){
+   h.setUser(email);assert.equal((await(await h.get()).json()).canEdit,false,email);
+   for(const body of [{networkSwitch:'99'},{lockCode:'forbidden'},{rtkLocalIp:'192.168.1.10'},{rtkStatus:'Active'},{ntripStatus:'Disabled'}])assert.equal((await h.patch(request(body),context)).status,403,email);
+   assert.equal((await(await h.get()).json()).overrides['p2-tower-265'].lockCode,undefined);
+  }
+  h.setUser('hannah.shu@flyzipline.com');h.setGroupMembers([]);assert.equal((await h.patch(request({ntripStatus:'Enabled'}),context)).status,403);
+ }finally{h.db.close()}
 });
 
 test('current resurveyor group members edit fields without individual grants and removal revokes group-only editing',async()=>{
  const h=harness();try{
   h.setUser('surveyor@flyzipline.com');assert.equal((await(await h.get()).json()).canEdit,false);h.setGroupMembers(['surveyor@flyzipline.com']);assert.equal((await(await h.get()).json()).canEdit,true);
-  assert.equal((await h.patch(request({rtkLocalIp:'192.168.1.12',networkSwitch:'7',lockCode:'fixture-code',rtkStatus:'Down'}),context)).status,200);assert.equal((await h.add(editorRequest({email:'new@flyzipline.com'}))).status,403);
-  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,0);h.setGroupMembers([]);assert.equal((await h.patch(request({rtkStatus:'Active'}),context)).status,403);
+  assert.equal((await h.patch(request({rtkLocalIp:'192.168.1.12',networkSwitch:'7',lockCode:'fixture-code',rtkStatus:'Down'}),context)).status,200);assert.equal((await h.add(editorRequest({email:'new@flyzipline.com'}))).status,200);
+  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,1);h.setGroupMembers([]);assert.equal((await h.patch(request({rtkStatus:'Active'}),context)).status,403);
  }finally{h.db.close()}
+});
+
+
+test('NTRIP status is editor-only, validates choices and preserves all other tower fields',async()=>{
+ const h=harness();try{
+  assert.equal((await h.patch(request({ntripStatus:'Disabled'}),context)).status,401);
+  h.setUser('viewer@flyzipline.com');assert.equal((await h.patch(request({ntripStatus:'Disabled'}),context)).status,403);
+  h.setUser('hannah.shu@flyzipline.com');assert.equal((await h.patch(request({ntripStatus:'Disabled'},'https://evil.test'),context)).status,403);
+  for(const value of [null,0,true,'disabled','Active','<@bad>'])assert.equal((await h.patch(request({ntripStatus:value}),context)).status,400);
+  assert.equal((await h.patch(request({rtkStatus:'Active',lockCode:'fixture-code',networkSwitch:'7',rtkLocalIp:'192.168.1.10'}),context)).status,200);
+  const before=h.db.prepare('SELECT * FROM tower_overrides').get();assert.equal(before.ntrip_status,null);
+  for(const ntripStatus of ['Enabled','Disabled','Not recorded']){
+   assert.equal((await h.patch(request({ntripStatus}),context)).status,200);
+   const saved=h.db.prepare('SELECT * FROM tower_overrides').get();assert.equal(saved.ntrip_status,ntripStatus);
+   for(const field of ['lock_code','network_switch','rtk_local_ip','rtk_status'])assert.equal(saved[field],before[field]);
+   h.setUser('viewer@flyzipline.com');const data=await(await h.get()).json();assert.equal(data.canEdit,false);assert.equal(data.overrides['p2-tower-265'].ntripStatus,ntripStatus);assert.equal(data.overrides['p2-tower-265'].lockCode,undefined);h.setUser('hannah.shu@flyzipline.com');
+  }
+  await h.patch(request({ntripStatus:'Disabled'}),context);await h.patch(request({rtkStatus:'Down'}),context);
+  assert.equal(h.db.prepare('SELECT ntrip_status FROM tower_overrides').get().ntrip_status,'Disabled');
+ }finally{h.db.close()}
+});
+
+test('NTRIP dropdown has an explicit unknown state and renders read-only for viewers',()=>{
+ const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const fragment=source.slice(source.indexOf('function isEnnisTower('),source.indexOf('async function saveNtripStatus('));
+ const ctx=vm.createContext({NTRIP_STATUS_CHOICES:['Not recorded','Enabled','Disabled'],canEditDashboard:false,pendingNtripStatus:new Set(),escapeHtml:v=>String(v).replaceAll('<','&lt;').replaceAll('>','&gt;')});vm.runInContext(fragment,ctx);
+ assert.equal(ctx.ntripStatusControl({towerId:'p2-tower-191',siteName:'US/DFW/Ennis/Walmart-0286'}),'<span class="position-readonly">Not recorded</span>');ctx.canEditDashboard=true;
+ const html=ctx.ntripStatusControl({id:'t191',towerId:'p2-tower-191',siteName:'US/DFW/Ennis/Walmart-0286',ntripStatus:'Disabled'});assert.match(html,/NTRIP status for tower p2-tower-191/);assert.match(html,/<option value="Disabled" selected>/);assert.equal((html.match(/<option /g)||[]).length,3);assert.equal(ctx.ntripStatusControl({id:'t265',towerId:'p2-tower-265',siteName:'US/DFW/Anna/Walmart-6963',ntripStatus:'Enabled'}),'');ctx.canEditDashboard=false;assert.equal(ctx.ntripStatusControl({siteName:'US/DFW/Anna/Walmart-6963'}),'');
 });

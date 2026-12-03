@@ -1,0 +1,1 @@
+ALTER TABLE `tower_overrides` ADD `survey_activation` text;

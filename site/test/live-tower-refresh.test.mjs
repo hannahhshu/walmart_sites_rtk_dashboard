@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../public/app.js', import.meta.url),'utf8');
 const fn=source.slice(source.indexOf('async function refreshLiveDockZips('),source.indexOf('\nfunction showToast(',source.indexOf('async function refreshLiveDockZips(')));
 async function refresh(rows,saved=[]) {
-  const context=vm.createContext({structuredClone, canEditDashboard:true, STATUS_CHOICES:['Active','In progress','Down'],RTK_LOCAL_IP_BY_TOWER:{},shownLocks:new Set(),request:async()=>({rows}),towerPositionFromLowered:v=>v===true?'Lowered':v===false?'Raised':null,$:()=>({hidden:false}),render:()=>{}});
+  const context=vm.createContext({structuredClone,rtkStatusRevision:0,pendingUnits:new Set(),NTRIP_STATUS_CHOICES:['Not recorded','Enabled','Disabled'], canEditDashboard:true, STATUS_CHOICES:['Active','Not active, survey completed','In progress','Down'],RTK_LOCAL_IP_BY_TOWER:{},shownLocks:new Set(),request:async()=>({rows}),towerPositionFromLowered:v=>v===true?'Lowered':v===false?'Raised':null,$:()=>({hidden:false}),render:()=>{}});
   vm.runInContext(fn+';globalThis.refresh=refreshLiveDockZips;globalThis.readSites=()=>sites;',context);
   await context.refresh(saved,{},RTK_COMPUTERS);
   return JSON.parse(JSON.stringify(context.readSites()));

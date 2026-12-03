@@ -23,15 +23,15 @@ test('requester cancellation deletes only its original Slack message, hides appr
  }finally{h.db.close()}
 });
 
-test('existing and newly granted editors can cancel; old requests without owner email remain editor-only',async()=>{
+test('only group members or requesters cancel; legacy editor grants never bypass membership',async()=>{
  const h=harness();try{
   h.signInAs('new.viewer@flyzipline.com');let {parentTs}=await(await h.post(request())).json();
   h.db.prepare('UPDATE tower_ntrip_approvals SET requester_email=NULL WHERE parent_ts=?').run(parentTs);
   assert.equal((await h.cancel(cancellationRequest(parentTs))).status,403);
-  h.signInAs('eddy.ceniceros@flyzipline.com');assert.equal((await(await h.list()).json()).requests[0].canCancel,true);assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);
+  h.signInAs('gio.baena@flyzipline.com');assert.equal((await(await h.list()).json()).requests[0].canCancel,true);assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);
   h.signInAs('new.viewer@flyzipline.com');({parentTs}=await(await h.post(request())).json());
-  h.db.prepare('INSERT INTO dashboard_editor_grants VALUES (?,?,?)').run('added.editor@flyzipline.com','hannah.shu@flyzipline.com',h.now());
-  h.signInAs('added.editor@flyzipline.com');assert.equal((await h.cancel(cancellationRequest(parentTs))).status,200);
+  h.db.prepare('INSERT INTO dashboard_editor_grants (email,added_by,added_at) VALUES (?,?,?)').run('added.editor@flyzipline.com','hannah.shu@flyzipline.com',h.now());
+  h.signInAs('added.editor@flyzipline.com');assert.equal((await h.cancel(cancellationRequest(parentTs))).status,403);
  }finally{h.db.close()}
 });
 
@@ -192,7 +192,7 @@ test('old lowering threads and due followups move new posts to the active channe
 
 function harness(channel = 'C0C4DH5MTHB') {
   const db = new DatabaseSync(':memory:');
-  for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql','0012_slack_followup_channel.sql','0013_brainy_silvermane.sql','0014_survey_completion.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
+  for (const name of ['0000_young_harrier.sql','0003_tower_alert_monitor.sql','0006_slack_lock_code_cleanup.sql','0007_tower_lowering_threads.sql','0008_tower_survey_followups.sql','0009_ntrip_approvals.sql','0010_dashboard_editor_grants.sql','0011_lowering_request_cancellation.sql','0012_slack_followup_channel.sql','0013_brainy_silvermane.sql','0014_survey_completion.sql','0016_certain_vampiro.sql','0017_breezy_calypso.sql']) db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
   let user={userId:'id:hannah.shu@flyzipline.com',displayName:'Dashboard Viewer',email:'hannah.shu@flyzipline.com'}, now=Date.now(), serial=0, failure='';
   const calls=[],lookups=[],directoryCalls=[],accessCalls=[];
   let groupMembers=["U0BUG9BS6Q3","U0A2A8F74MB","U0BLVJCGWFK","U0BLPEF0ETU","U0VICENTE1","U0AS8CQSE02"];
@@ -220,6 +220,8 @@ function harness(channel = 'C0C4DH5MTHB') {
       if(failure==='invalid_auth' && method==='chat.postMessage')return Response.json({ok:false,error:'invalid_auth'});
       if(failure==='missing-parent' && method==='chat.delete')return Response.json({ok:false,error:'message_not_found'});if(method===failure)return Response.json({ok:false,error:'ratelimited'});
       if(method==='auth.test')return Response.json({ok:true,team_id:'T1NMQSRKN',bot_id:'B-FIXTURE'});
+      if(method==='reactions.add' && failure==='already-reacted')return Response.json({ok:false,error:'already_reacted'});
+      if(method==='reactions.add' && failure==='reaction-scope')return Response.json({ok:false,error:'missing_scope'});
       if(method==='chat.update')return Response.json({ok:true,channel:payload.channel,ts:payload.ts});
       return Response.json({ok:true,channel:payload.channel,ts:'1700000000.'+String(++serial).padStart(6,'0')});
     },require(name){if(name==='./dashboard-editors'||name==='@/lib/dashboard-editors')return modules.editors;if(name==='@/lib/dashboard-access')return modules.dashboardAccess;if(name==='./ntrip-access'||name==='@/lib/ntrip-access')return modules.access;if(name==='cloudflare:workers')return {env};if(name==='@/app/chatgpt-auth')return {getChatGPTUser:async()=>user};if(name==='@/lib/slack-lock-codes'||name==='./slack-lock-codes')return modules.slack;if(name==='@/lib/slack-requesters'||name==='./slack-requesters')return modules.requesters;if(name==='./tower-observations')return modules.observations;if(name==='./connectors')return {connectorsForRequest(){return {async invoke(id,action,args){directoryCalls.push(args.sql);if(failure==='tower-directory')return {status:'binding_unavailable'};return {status:'success',result:{content:[{type:'text',text:JSON.stringify({result_set:{data:directoryRows,resultSetMetaData:{numRows:directoryRows.length,rowType:[{name:'TOWER_ID'},{name:'SITE_NAME'}]}}})}]}};}}}};if(name==='./rtk-tower-sql')return {RTK_TOWERS_SQL:'fixture directory'};if(name==='@/lib/lowering-eligibility')return modules.eligibility;if(name==='./connector-context')return {connectorDiagnostics(){return {}}};if(name==='./tower-monitor-sql')return {TOWER_MONITOR_SQL:''};throw new Error(name);}});return exports;}
@@ -233,58 +235,32 @@ function harness(channel = 'C0C4DH5MTHB') {
 },signInAs(email){user={userId:'id:'+email.trim().toLowerCase(),displayName:'Dashboard Viewer',email}},now(){return now},anonymous(){user=null},advance(ms){now+=ms},fail(method){failure=method},healthy(){db.prepare('INSERT OR REPLACE INTO slack_lock_code_cleanup VALUES (1,?,NULL)').run(now)},code(){db.prepare('INSERT INTO tower_overrides (tower_id,lock_code,updated_at) VALUES (?,?,?)').run('p2-tower-264','fixture-lock','test')}};
 }
 const body={towerId:'p2-tower-264',siteName:'/USA/DFW/Anna/Walmart-6963'};
+
 const request=(value=body,origin='https://site.test')=>new Request('https://site.test/api/tower-lowering-requests',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(value)});
 
-test('only Active RTK status can start a request, including when a stale browser still shows Active',async()=>{
+test('every RTK status and saved survey state can request lowering, including single-tower sites',async()=>{
  const h=harness();try{
-  for(const status of ['Down','In progress','Choose','', 'Unknown']){
-   h.db.prepare('INSERT OR REPLACE INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run(body.towerId,status,'test');
-   assert.equal((await h.post(request())).status,409);
+  h.directory([['p2-tower-264','US/DFW/Anna/Walmart-6963']]);
+  for(const status of ['Active','Down','In progress','Not active, survey completed','Unknown']){
+   h.db.prepare("INSERT OR REPLACE INTO tower_overrides(tower_id,rtk_status,survey_activation,updated_at) VALUES (?,?,'Survey completed / Not active','fixture')").run(body.towerId,status);
+   assert.equal((await h.post(request())).status,200);
   }
-  assert.equal(h.calls.length,0);assert.equal(h.lookups.length,0);
-  assert.equal(h.db.prepare('SELECT COUNT(*) n FROM tower_ntrip_approvals').get().n,0);
-  h.db.prepare("UPDATE tower_overrides SET rtk_status='Active' WHERE tower_id=?").run(body.towerId);
-  assert.equal((await h.post(request())).status,200);assert.equal(h.calls.length,1);
-  h.db.prepare("UPDATE tower_overrides SET rtk_status='Down' WHERE tower_id=?").run(body.towerId);
-  assert.equal((await h.post(request())).status,409);assert.equal(h.calls.length,1);
- }finally{h.db.close()}
+  assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,5);
+ }finally{h.db.close();}
 });
 
-test('an inactive sibling blocks either tower, including stale browsers and spoofed site names',async()=>{
- const h=harness();try{
-  for(const status of ['Down','In progress','Choose','Unknown','']){
-   h.db.prepare('INSERT OR REPLACE INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run('p2-tower-265',status,'test');
-   assert.equal((await h.post(request())).status,409);
-   assert.equal((await h.post(request({...body,towerId:'p2-tower-265'}))).status,409);
-   assert.equal((await h.post(request({...body,siteName:'US/DFW/Bedford/Walmart-1178'}))).status,409);
-  }
-  assert.equal(h.calls.length,0);assert.equal(h.lookups.length,0);
-  h.db.prepare("UPDATE tower_overrides SET rtk_status='Active' WHERE tower_id='p2-tower-265'").run();
-  assert.equal((await h.post(request())).status,200);
-  assert.equal((await h.post(request({...body,towerId:'p2-tower-265'}))).status,200);
- }finally{h.db.close()}
-});
-
-test('all RTK siblings count at a three-tower site, while a different store never blocks it',async()=>{
- const h=harness();try{
-  h.directory([['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-265','US/DFW/Anna/Walmart-6963'],['p2-tower-266','US/DFW/Anna/Walmart-6963'],['p2-tower-139','US/DFW/Bedford/Walmart-1178']]);
-  h.db.prepare('INSERT INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run('p2-tower-139','Down','test');
-  assert.equal((await h.post(request())).status,200);
-  h.db.prepare('INSERT INTO tower_overrides (tower_id,rtk_status,updated_at) VALUES (?,?,?)').run('p2-tower-266','In progress','test');
-  assert.equal((await h.post(request())).status,409);assert.equal(h.calls.length,1);
- }finally{h.db.close()}
-});
-
-test('unavailable or invalid source membership fails closed without a Slack post',async()=>{
+test('requests still require a verifiable current tower and use its authoritative site',async()=>{
  const h=harness();try{
   h.fail('tower-directory');assert.equal((await h.post(request())).status,502);h.fail('');
   for(const rows of [[],[['p2-tower-264','US/DFW/Anna/Walmart-6963'],['p2-tower-264','US/DFW/Bedford/Walmart-1178']],[['bad','US/DFW/Anna/Walmart-6963']]]){
    h.directory(rows);assert.equal((await h.post(request())).status,502);
   }
-  h.directory([['p2-tower-264','US/DFW/Anna/Walmart-6963']]);assert.equal((await h.post(request())).status,409);
-  h.directory([['p2-tower-139','US/DFW/Bedford/Walmart-1178'],['p2-tower-140','US/DFW/Bedford/Walmart-1178']]);assert.equal((await h.post(request())).status,409);
+  h.directory([['p2-tower-139','US/DFW/Bedford/Walmart-1178']]);assert.equal((await h.post(request())).status,409);
   assert.equal(h.calls.length,0);assert.equal(h.lookups.length,0);
- }finally{h.db.close()}
+  h.directory([['p2-tower-264','US/DFW/Anna/Walmart-6963']]);
+  assert.equal((await h.post(request({...body,siteName:'US/DFW/Bedford/Walmart-1178'}))).status,200);
+  assert.match(h.calls[0].payload.text,/Anna/);assert.doesNotMatch(h.calls[0].payload.text,/Bedford/);
+ }finally{h.db.close();}
 });
 
 test('status changes do not strand an existing request: authorized confirmation and cancellation remain available',async()=>{
@@ -299,39 +275,16 @@ test('status changes do not strand an existing request: authorized confirmation 
  }finally{h.db.close()}
 });
 
-test('lowering request UI keeps an explained disabled button for non-Active status and pending status saves',()=>{
+test('all listed towers have an enabled lowering button regardless of site or survey status; sending prevents double clicks',()=>{
  const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const functions=source.slice(source.indexOf('function canRequestTowerLowering('),source.indexOf('\nasync function cancelLoweringRequest(',source.indexOf('function canRequestTowerLowering(')));
- const context=vm.createContext({sites:[],ntripRequests:[],pendingUnits:new Set(),pendingLoweringRequests:new Set(),pendingNtripConfirmations:new Set(),pendingLoweringCancellations:new Set(),canConfirmNtrip:true,escapeHtml:value=>String(value)});
- vm.runInContext(functions,context);
- const site={id:'tower',towerId:body.towerId,siteName:'US/DFW/Anna/Walmart-6963',units:[{id:'unit',status:'Active'}]};context.sites.push(site,{id:'sibling',towerId:'p2-tower-265',siteName:site.siteName,units:[{id:'sibling-unit',status:'Active'}]});
- assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
- for(const status of ['Down','In progress','Choose','',undefined,'Unknown']){
-  site.units[0].status=status;assert.match(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
-  assert.match(context.loweringControls(site),/Cannot request lowering/);assert.match(context.loweringControls(site),/All RTK towers at this site must be Active/);
+ const context=vm.createContext({ntripRequests:[],pendingLoweringRequests:new Set(),escapeHtml:s=>String(s)});vm.runInContext(functions,context);
+ const site={id:'tower',towerId:body.towerId,siteName:body.siteName,surveyActivation:'Survey completed / Not active',units:[]};
+ for(const status of ['Active','Down','In progress','Not active, survey completed',undefined]){
+  site.units=[{status}];assert.equal(context.canRequestTowerLowering(site),true);
+  assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
  }
- site.units[0].status='Active';context.pendingUnits.add('unit');
- assert.match(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
- context.pendingUnits.clear();assert.doesNotMatch(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
- site.units[0].status='Down';context.ntripRequests.push({towerId:body.towerId,parentTs:'1700000000.000001',requester:'Viewer',createdAt:0,status:'pending',canCancel:true});
- const html=context.loweringControls(site);assert.match(html,/class="lowering-request-button"[^>]*disabled/);assert.match(html,/Confirm NTRIP disabled/);assert.match(html,/Cancel request/);assert.doesNotMatch(html,/tower-workflow|Latest workflow/);
-});
-
-test('UI checks every sibling even when a table filter hides it and waits for status saves',()=>{
- const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
- const fn=source.slice(source.indexOf('function canRequestTowerLowering('),source.indexOf('\nfunction loweringControls('));
- const site=(id,name='US/DFW/Anna/Walmart-6963')=>({towerId:id,siteName:name,units:[{id,status:'Active'}]});
- const a=site('p2-tower-264'),b=site('p2-tower-265'),c=site('p2-tower-266'),other=site('p2-tower-139','US/DFW/Bedford/Walmart-1178');
- const context=vm.createContext({sites:[a,b],pendingUnits:new Set()});vm.runInContext(fn,context);
- assert.equal(context.canRequestTowerLowering(a),true);assert.equal(context.canRequestTowerLowering(b),true);
- for(const status of ['Down','In progress','Unknown',undefined]){
-  b.units[0].status=status;assert.equal(context.canRequestTowerLowering(a),false);assert.equal(context.canRequestTowerLowering(b),false);
- }
- b.units[0].status='Active';context.pendingUnits.add(b.towerId);assert.equal(context.canRequestTowerLowering(a),false);
- context.pendingUnits.clear();context.sites.push(c,other);other.units[0].status='Down';assert.equal(context.canRequestTowerLowering(a),true);
- c.units[0].status='In progress';assert.equal(context.canRequestTowerLowering(a),false);assert.equal(context.canRequestTowerLowering(b),false);
- c.units[0].status='Active';assert.equal(context.canRequestTowerLowering(a),true);
- context.sites=[a];assert.equal(context.canRequestTowerLowering(a),false);
+ context.pendingLoweringRequests.add(site.towerId);assert.match(context.loweringControls(site),/class="lowering-request-button"[^>]*disabled/);
 });
 
 test('Jason is mentioned using his verified Slack ID even while email lookup lacks approval',async()=>{
@@ -500,8 +453,8 @@ test('a viewer claims once and is mentioned in the thread, while completion foll
   const row=await surveyFixture(h);h.signInAs('gio.baena@flyzipline.com');
   const response=await h.claim(surveyRequest(row.id));assert.equal(response.status,200);assert.equal((await response.json()).claimed,true);
   const saved=h.db.prepare('SELECT * FROM tower_survey_followups').get();assert.equal(saved.claimed_by,'id:gio.baena@flyzipline.com');assert.equal(saved.claimed_slack_id,'U0AS8CQSE02');assert.equal(saved.claim_notice_state,'sent');
-  const notice=h.calls.find(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text));assert.equal(notice.payload.thread_ts,row.parent_ts);assert.match(notice.payload.text,/<@U0AS8CQSE02>/);assert.match(notice.payload.text,/<!subteam\^S0CH9607S1L\|dallas-mx-leads>/);assert.match(notice.payload.text,/create a Zerp work order and assign it to <@U0AS8CQSE02>/);
-  const update=h.calls.find(c=>c.method==='chat.update');assert.match(update.payload.text,/<!subteam\^S0CH9607S1L\|dallas-mx-leads>/);assert.equal(update.payload.ts,row.reminder_ts);assert.equal(update.payload.channel,row.channel_id);assert.equal(update.payload.blocks.some(b=>b.type==='actions'),false);assert.match(update.payload.text,/Survey volunteer: <@U0AS8CQSE02>/);
+  const notice=h.calls.find(c=>c.method==='chat.postMessage'&&/Surveyor =/.test(c.payload.text));assert.equal(notice.payload.thread_ts,row.parent_ts);assert.match(notice.payload.text,/<@U0AS8CQSE02>/);assert.match(notice.payload.text,/<!subteam\^S0CH9607S1L\|dallas-mx-leads>/);assert.match(notice.payload.text,/create a work order and assign it to <@U0AS8CQSE02>/);
+  const update=h.calls.find(c=>c.method==='chat.update');assert.doesNotMatch(update.payload.text,/Surveyor =|dallas-mx-leads|create a work order|Surveying in progress/);assert.equal(update.payload.ts,row.reminder_ts);assert.equal(update.payload.channel,row.channel_id);assert.equal(update.payload.blocks.some(b=>b.type==='actions'),false);assert.equal(update.payload.text,row.reminder_text);assert.equal(update.payload.blocks.length,1);assert.ok(h.calls.indexOf(notice)<h.calls.indexOf(update));assert.equal(h.calls.filter(c=>/Surveyor =/.test(c.payload.text||'')).length,1);
   const posts=h.calls.filter(c=>c.method==='chat.postMessage').length;await h.claim(surveyRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,posts);
   h.signInAs('other@flyzipline.com');assert.equal((await h.claim(surveyRequest(row.id))).status,403);assert.equal(h.db.prepare('SELECT claimed_by FROM tower_survey_followups').get().claimed_by,'id:gio.baena@flyzipline.com');
   const info=await(await h.readClaim(new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id)))).json();assert.equal(info.canClaim,false);assert.equal(info.isMine,false);assert.equal('claimed_by' in info,false);assert.equal('email' in info,false);
@@ -513,7 +466,7 @@ test('simultaneous survey volunteers cannot both claim or create duplicate threa
  const h=harness();try{
   const row=await surveyFixture(h);
   const results=await Promise.allSettled([h.claimSurvey(row.id,{userId:'id:a',email:'hannah.shu@flyzipline.com',displayName:'A',slackId:'U0BUG9BS6Q3'}),h.claimSurvey(row.id,{userId:'id:b',email:'gio.baena@flyzipline.com',displayName:'B',slackId:'U0AS8CQSE02'})]);
-  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).length,1);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&/Surveyor =/.test(c.payload.text)).length,1);
  }finally{h.db.close()}
 });
 
@@ -536,7 +489,7 @@ test('rejected claim notification can be retried only by its owner, and reminder
  const h=harness();try{
   const row=await surveyFixture(h);h.fail('invalid_auth');let result=await(await h.claim(surveyRequest(row.id))).json();assert.equal(result.claimed,true);assert.equal(h.db.prepare('SELECT claim_notice_state FROM tower_survey_followups').get().claim_notice_state,'retryable');
   h.fail('chat.update');result=await(await h.claim(surveyRequest(row.id))).json();assert.match(result.warning,/reminder label/);assert.equal(h.db.prepare('SELECT claim_notice_state FROM tower_survey_followups').get().claim_notice_state,'sent');
-  const posts=h.calls.filter(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).length;h.fail('');await h.claim(surveyRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).length,posts);
+  const posts=h.calls.filter(c=>c.method==='chat.postMessage'&&/Surveyor =/.test(c.payload.text)).length;h.fail('');await h.claim(surveyRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&/Surveyor =/.test(c.payload.text)).length,posts);
  }finally{h.db.close()}
 });
 
@@ -605,7 +558,7 @@ test('Slack workflow links survive the Site iframe wrapper without mutating pare
 
 test('live RTK Resurveyor membership grants editing and NTRIP access, and removal revokes group-only access',async()=>{
  const h=harness();try{
-  h.signInAs('new.member@flyzipline.com');let info=await(await h.list()).json();assert.equal(info.canConfirm,false);h.members(['U0NEWUSER123']);assert.equal(await h.hasDashboardEditAccess('new.member@flyzipline.com'),true);assert.equal(h.canManageDashboardEditors('new.member@flyzipline.com'),false);info=await(await h.list()).json();assert.equal(info.canConfirm,true);
+  h.signInAs('new.member@flyzipline.com');let info=await(await h.list()).json();assert.equal(info.canConfirm,false);h.members(['U0NEWUSER123']);assert.equal(await h.hasDashboardEditAccess('new.member@flyzipline.com'),true);assert.equal(await h.canManageDashboardEditors('new.member@flyzipline.com'),true);info=await(await h.list()).json();assert.equal(info.canConfirm,true);
   h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();assert.equal((await h.confirm(confirmationRequest(parentTs))).status,200);assert.equal(h.db.prepare('SELECT confirmed_by FROM tower_ntrip_approvals').get().confirmed_by,'new.member@flyzipline.com');
   const next=await(await h.post(request())).json();h.members([]);assert.equal(await h.hasDashboardEditAccess('new.member@flyzipline.com'),false);assert.equal((await(await h.list()).json()).canConfirm,false);assert.equal((await h.confirm(confirmationRequest(next.parentTs))).status,403);assert.equal(h.db.prepare('SELECT status FROM tower_ntrip_approvals WHERE parent_ts=?').get(next.parentTs).status,'pending');
   assert.equal(h.db.prepare('SELECT COUNT(*) n FROM dashboard_editor_grants').get().n,0);
@@ -682,11 +635,11 @@ test('legacy standalone resurvey followup returns to its preceding request witho
 });
 
 
-test('NTRIP code reply and persistent parent attribute the verified confirmer, and retry never changes the actor',async()=>{
+test('NTRIP parent attributes the verified confirmer while code reply stays minimal, and retry never changes the actor',async()=>{
  const h=harness();try{
   h.code();h.healthy();const {parentTs}=await(await h.post(request())).json();h.signInAs('gio.baena@flyzipline.com');await h.confirm(confirmationRequest(parentTs));
-  const code=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.equal(code.payload.blocks.find(b=>b.text.type==='plain_text').text.type,'plain_text');assert.match(code.payload.blocks.at(-1).text.text,/<@U0AS8CQSE02> confirmed NTRIP was disabled/);assert.equal(code.payload.mrkdwn,false);
-  assert.match(h.calls.at(-1).payload.text,/confirmed by <@U0AS8CQSE02>/);assert.ok(!JSON.stringify(h.calls.at(-1)).includes('fixture-lock'));
+  const code=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.equal(code.payload.blocks.find(b=>b.text.type==='plain_text').text.type,'plain_text');assert.equal(code.payload.blocks.length,4);assert.doesNotMatch(code.payload.text,/confirmed NTRIP/);assert.equal(code.payload.mrkdwn,false);
+  assert.match(h.calls.at(-1).payload.text,/confirmed by <@U0AS8CQSE02>/);assert.match(h.calls.at(-1).payload.text,/<@U0AS8CQSE02>, please change this tower’s RTK Status to “Not active”/);assert.ok(!JSON.stringify(h.calls.at(-1)).includes('fixture-lock'));
   h.signInAs('hannah.shu@flyzipline.com');await h.confirm(confirmationRequest(parentTs));assert.match(h.calls.at(-1).payload.text,/confirmed by <@U0AS8CQSE02>/);assert.equal(h.calls.filter(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs).length,1);
  }finally{h.db.close()}
 });
@@ -721,12 +674,12 @@ test('workflow rendering escapes text, validates links and never invents survey 
 });
 
 
-test('code reply greets its original requester and separately attributes the verified confirmer',async()=>{
+test('code reply reminds the NTRIP confirmer to update RTK status and retains the code deletion notice',async()=>{
  const h=harness();try{
   h.code();h.healthy();h.signInAs('new.viewer@flyzipline.com');const {parentTs}=await(await h.post(request())).json();h.signInAs('gio.baena@flyzipline.com');await h.confirm(confirmationRequest(parentTs));
-  const reply=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.match(reply.payload.blocks[0].text.text,/^<@U0NEWUSER123>, here is the lock code/);assert.equal(reply.payload.blocks[0].text.type,'mrkdwn');
-  const code=reply.payload.blocks.find(b=>b.text.type==='plain_text');assert.match(code.text.text,/fixture-lock/);assert.match(code.text.text,/will be removed in 3–4 hours/);assert.doesNotMatch(code.text.text,/normally|hourly cleanup/);assert.equal(reply.payload.mrkdwn,false);
-  assert.match(reply.payload.blocks.at(-1).text.text,/<@U0AS8CQSE02> confirmed NTRIP was disabled/);
+  const reply=h.calls.find(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.equal(reply.payload.blocks[0].text.text,'<@U0NEWUSER123>');assert.equal(reply.payload.blocks[0].text.type,'mrkdwn');
+  const code=reply.payload.blocks.find(b=>b.text.type==='plain_text');assert.match(code.text.text,/fixture-lock/);assert.equal(code.text.text,'Lock code: fixture-lock');assert.equal(reply.payload.blocks[2].text.type,'mrkdwn');assert.equal(reply.payload.blocks[2].text.text,'<@U0AS8CQSE02>, please update this tower’s RTK Status to “Not active” in the dashboard now that NTRIP is disabled.');assert.equal(reply.payload.blocks[3].text.type,'plain_text');assert.equal(reply.payload.blocks[3].text.text,'This message will be deleted in 3 hours.');assert.doesNotMatch(code.text.text,/normally|hourly cleanup/);assert.equal(reply.payload.mrkdwn,false);
+  assert.equal(reply.payload.blocks.length,4);assert.equal(reply.payload.text,'<@U0NEWUSER123>\n\nLock code: fixture-lock\n\n<@U0AS8CQSE02>, please update this tower’s RTK Status to “Not active” in the dashboard now that NTRIP is disabled.\n\nThis message will be deleted in 3 hours.');
   const count=h.calls.filter(c=>c.method==='chat.postMessage').length;await h.confirm(confirmationRequest(parentTs));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,count);
  }finally{h.db.close()}
 });
@@ -773,7 +726,7 @@ test('any current resurveyor closes once in the original thread; RTK status stay
   const row=await surveyFixture(h);await h.claim(surveyRequest(row.id));h.code();h.db.prepare("UPDATE tower_overrides SET rtk_status='In progress'").run();h.advance(24*60*60_000);await h.sendDueSurveyFollowups();const before=h.calls.length;
   h.signInAs('gio.baena@flyzipline.com');const response=await h.claim(completeRequest(row.id));assert.equal(response.status,200);assert.equal((await response.json()).completed,true);
   const stored=h.db.prepare('SELECT * FROM tower_survey_followups').get();assert.equal(stored.completed_by,'id:gio.baena@flyzipline.com');assert.equal(stored.completed_slack_id,'U0AS8CQSE02');assert.equal(stored.completion_notice_state,'sent');
-  const posts=h.calls.slice(before).filter(c=>c.method==='chat.postMessage');assert.equal(posts.length,1);assert.equal(posts[0].payload.thread_ts,row.parent_ts);assert.match(posts[0].payload.text,/✅ \*Survey completed\*/);assert.match(posts[0].payload.text,/<@U0AS8CQSE02> completed and closed/);assert.match(posts[0].payload.text,/RTK Status to “Active”/);
+  const posts=h.calls.slice(before).filter(c=>c.method==='chat.postMessage');assert.equal(posts.length,1);assert.equal(posts[0].payload.thread_ts,row.parent_ts);assert.match(posts[0].payload.text,/\*Survey completed\*/);assert.ok(!posts[0].payload.text.includes("✅"));assert.deepEqual(h.calls.slice(before).find(c=>c.method==='reactions.add').payload,{channel:row.channel_id,timestamp:row.parent_ts,name:'white_check_mark'});assert.match(posts[0].payload.text,/<@U0AS8CQSE02> completed and closed/);assert.match(posts[0].payload.text,/Not active, survey completed/);
   assert.equal(h.calls.slice(before).filter(c=>c.method==='chat.update').length,2);for(const c of h.calls.slice(before).filter(c=>c.method==='chat.update'))assert.equal(c.payload.blocks.some(b=>b.type==='actions'),false);
   assert.equal(h.db.prepare('SELECT rtk_status FROM tower_overrides').get().rtk_status,'In progress');assert.equal((await h.towerWorkflowStatus())[body.towerId].label,'Survey completed / closed');
   const read=await(await h.readClaim(new Request('https://site.test/api/survey-claims?id='+encodeURIComponent(row.id)))).json();assert.equal(read.canComplete,false);assert.equal(read.canClaim,false);assert.equal(read.completedName,'Dashboard Viewer');
@@ -802,7 +755,7 @@ test('uncertain completion delivery stays closed and never blindly reposts; reje
 
 test('closure message-update failure does not repeat its announcement, and starting-survey notice reminds the volunteer to set status',async()=>{
  const h=harness();try{
-  const row=await surveyFixture(h);await h.claim(surveyRequest(row.id));assert.match(h.calls.find(c=>c.method==='chat.postMessage'&&/has volunteered/.test(c.payload.text)).payload.text,/Surveying in progress/);
+  const row=await surveyFixture(h);await h.claim(surveyRequest(row.id));assert.match(h.calls.find(c=>c.method==='chat.postMessage'&&/Surveyor =/.test(c.payload.text)).payload.text,/Surveying in progress/);
   h.fail('chat.update');const result=await(await h.claim(completeRequest(row.id))).json();assert.equal(result.completed,true);assert.match(result.warning,/buttons/);assert.equal(h.db.prepare('SELECT completion_notice_state FROM tower_survey_followups').get().completion_notice_state,'sent');
   const before=h.calls.filter(c=>c.method==='chat.postMessage').length;h.fail('');await h.claim(completeRequest(row.id));assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,before);
  }finally{h.db.close()}
@@ -813,4 +766,45 @@ test('completion migration preserves existing queued reminders and adds null clo
   for(const name of ['0008_tower_survey_followups.sql','0012_slack_followup_channel.sql','0013_brainy_silvermane.sql'])db.exec(fs.readFileSync(new URL('../drizzle/'+name,import.meta.url),'utf8'));
   db.prepare('INSERT INTO tower_survey_followups (id,tower_id,site_name,parent_ts,reminder_ts,reminded_at,due_at,claimed_at) VALUES (?,?,?,?,?,?,?,?)').run('saved','p2-tower-100','Kaufman','1700000000.1','1700000000.2',100,200,150);const before=db.prepare('SELECT * FROM tower_survey_followups').get();db.exec(fs.readFileSync(new URL('../drizzle/0014_survey_completion.sql',import.meta.url),'utf8'));const after=db.prepare('SELECT * FROM tower_survey_followups').get();for(const [k,v]of Object.entries(before))assert.equal(after[k],v);assert.equal(after.completed_at,null);assert.equal(after.completion_notice_state,null);
  }finally{db.close()}
+});
+
+ test('completion reaction failures preserve closure and button removal; repair never reposts completion',async()=>{
+  for(const failure of ['reactions.add','reaction-scope','already-reacted']){
+   const h=harness();try{
+    const row=await surveyFixture(h);h.fail(failure);const result=await(await h.claim(completeRequest(row.id))).json();
+    assert.equal(result.completed,true);assert.equal(h.db.prepare('SELECT completion_notice_state FROM tower_survey_followups').get().completion_notice_state,'sent');
+    assert.ok(h.calls.some(c=>c.method==='chat.update'));
+    if(failure==='already-reacted')assert.equal(result.warning,undefined);else assert.match(result.warning,/reaction/);
+    if(failure==='reaction-scope')assert.match(result.warning,/reactions:write/);
+    const posts=h.calls.filter(c=>c.method==='chat.postMessage').length;h.fail('');await h.claim(completeRequest(row.id));
+    assert.equal(h.calls.filter(c=>c.method==='chat.postMessage').length,posts);
+    assert.equal(h.calls.filter(c=>c.method==='reactions.add').length,2);
+   }finally{h.db.close()}
+  }
+ });
+
+function monitorPayload(h){return JSON.stringify({query_id:'fixture-cleanup-fallback',result_set:{data:[['p2-tower-264','US/DFW/Anna/Walmart-6963',false,new Date(h.now()).toISOString()]],resultSetMetaData:{numRows:1,rowType:['TOWER_ID','SITE_NAME','IS_LOWERED','OBSERVED_AT'].map(name=>({name}))}}});}
+test('cloud observation submission restores cleanup health and deletes only expired queued code replies',async()=>{
+ const h=harness();try{
+  h.code();h.healthy();const {parentTs}=await(await h.postThenConfirm(request())).json();h.advance(3*60*60_000+1);
+  const result=await h.submitTowerObservations(monitorPayload(h));assert.equal(result.lockCodeCleanup.healthy,true);assert.equal(result.lockCodeCleanup.deleted,1);
+  const deletions=h.calls.filter(c=>c.method==='chat.delete');assert.equal(deletions.length,1);assert.notEqual(deletions[0].payload.ts,parentTs);assert.equal((await h.lockCodeCleanupStatus()).healthy,true);
+  const row=h.db.prepare('SELECT * FROM tower_ntrip_approvals').get();assert.equal(row.status,'sent');
+  const again=await h.submitTowerObservations(monitorPayload(h));assert.equal(again.lockCodeCleanup.deleted,0);assert.equal(h.calls.filter(c=>c.method==='chat.delete').length,1);
+ }finally{h.db.close()}
+});
+test('cleanup failure does not lose observations or permit code release; invalid data has no maintenance side effects',async()=>{
+ const h=harness();try{
+  await assert.rejects(h.submitTowerObservations('{}'));assert.equal(h.calls.length,0);
+  h.fail('auth.test');const result=await h.submitTowerObservations(monitorPayload(h));assert.equal(result.lockCodeCleanup.healthy,false);assert.match(result.lockCodeCleanup.error,/Slack/);assert.ok(result.checkedAt);assert.equal((await h.lockCodeCleanupStatus()).healthy,false);
+  h.fail('');h.code();const requestResult=await(await h.postThenConfirm(request())).json();assert.equal(requestResult.codeSent,false);
+ }finally{h.db.close()}
+});
+test('withheld confirmations stay visible and retry in their original thread after cleanup recovers',async()=>{
+ const h=harness();try{
+  h.code();const {parentTs}=await(await h.post(request())).json();let result=await(await h.confirm(confirmationRequest(parentTs))).json();assert.equal(result.codeSent,false);
+  const pending=(await(await h.list()).json()).requests.find(r=>r.parentTs===parentTs);assert.equal(typeof pending.confirmedAt,'number');
+  await h.submitTowerObservations(monitorPayload(h));result=await(await h.confirm(confirmationRequest(parentTs))).json();assert.equal(result.codeSent,true);
+  const replies=h.calls.filter(c=>c.method==='chat.postMessage'&&c.payload.thread_ts===parentTs);assert.equal(replies.length,1);assert.match(replies[0].payload.text,/fixture-lock/);
+ }finally{h.db.close()}
 });

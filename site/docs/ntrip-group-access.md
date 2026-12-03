@@ -1,5 +1,8 @@
 # NTRIP approval through RTK Resurveyors
 
+Current operational overview: [manager guide](../../docs/MANAGER_HANDOFF.md). Some dated sections below describe superseded implementation decisions; use the manager guide and current code for roles, timers, lowering eligibility and active integrations.
+
+
 The NTRIP approver source is the live Slack group @rtk-resurveyors, ID S0CF5RJNGP5 in workspace T1NMQSRKN. It replaces the previous five-email snapshot; there are no owner, editor, or former-approver bypasses.
 
 For each access check, the server resolves the Sites-authenticated email using the strict Slack directory lookup (not the requester display-name fallback), verifies an active human in the expected workspace, verifies the bot workspace, and reads usergroups.users.list for the fixed group. There is no saved positive membership cache. Current membership grants NTRIP confirmation and dashboard editing access to the people in the group. It does not grant access-management rights. The bot receives only the read permission needed to verify membership.

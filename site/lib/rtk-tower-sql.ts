@@ -1,5 +1,6 @@
 // Current Zerp asset IDs and tags are authoritative for both dashboard and monitor.
 // Keep the existing Mesquite exclusion; do not infer a replacement tower by site.
+// Temporary owner-requested exception: hide only tower 129 pending Zerp tag cleanup.
 export const RTK_TOWERS_SQL = `SELECT
   cb.ASSET_ID AS TOWER_ID,
   cb.INSTANCE_ID AS TOWER_INSTANCE_ID,
@@ -10,6 +11,7 @@ WHERE cb.CLASSIFICATION = 'TOWER'
   AND cb._FIVETRAN_DELETED = FALSE
   AND cb.LOCATION_COMPLETE_NAME ILIKE '%/Walmart-%'
   AND cb.LOCATION_COMPLETE_NAME NOT ILIKE '%/Mesquite/%'
+  AND LOWER(TRIM(cb.ASSET_ID)) <> 'p2-tower-129'
   AND (
     ARRAY_TO_STRING(cb.INSTANCE_TAG_NAMES, ',') ILIKE '%polaris rtk%'
     OR ARRAY_TO_STRING(cb.INSTANCE_TAG_NAMES, ',') ILIKE '%zip rtk%'

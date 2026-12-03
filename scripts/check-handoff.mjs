@@ -39,7 +39,7 @@ for (const file of files) {
 }
 
 const snapshot = JSON.parse(fs.readFileSync(path.join(root,'docs/site-source-snapshot.json'),'utf8'));
-const corrections = new Set(snapshot.documentationCorrections || []);
+const corrections = new Set([...(snapshot.documentationCorrections || []), ...(snapshot.handoffTestCorrections || [])]);
 for (const entry of verifySnapshot ? snapshot.files : []) {
   if (corrections.has(entry.path)) continue;
   const file = path.join(root,'site',entry.path);

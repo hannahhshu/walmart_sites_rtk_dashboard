@@ -1,5 +1,14 @@
 # Dock associations and position coverage
 
+Current operational overview: [manager guide](../../docs/MANAGER_HANDOFF.md). Some dated sections below describe superseded implementation decisions; use the manager guide and current code for roles, timers, lowering eligibility and active integrations.
+
+
+## November 23 position-rule alignment
+
+The monitor now follows the dashboard's newest non-null position reading across the tower's currently assigned docks. A missing reading from another dock does not veto a newer Raised reading. Identical timestamps use ascending dock ID, matching the dashboard query's row order. This replaces the all-docks ASOF aggregation described in older cycle notes.
+
+A request alone never starts a resurvey timer. The monitor must observe Lowered followed by Raised and then observations spanning at least 30 raised minutes, with a latest reading no older than 90 minutes. Lowering again resets the timer. Five-minute evidence samples are retained alongside transitions and the latest sample; no physical movement timestamps are invented. Hourly scheduling and archive lag still affect delivery time. Requests without observed lowering need a clearly labelled manual notice rather than a fabricated sensor event.
+
 Verified November 5, 2026. Tower inventory remains the current RTK-tagged Walmart assets in Zerp; all 38 towers across 18 sites remain visible.
 
 Current dock assignments come from active, non-deleted OBS bay rows (`BIZ.DBT_STG.STG_OBS_V2__BAYS`). A dock with duplicate current assignments is excluded rather than arbitrarily assigned. Cleared or deleted associations do not fall back to history or a neighboring tower at the same site. The previous history-derived mapping retained p2-dock-197 at Kaufman p2-tower-100; the current bay source no longer assigns it there.

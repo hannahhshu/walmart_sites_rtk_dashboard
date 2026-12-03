@@ -11,6 +11,8 @@ type TowerOverrideRow = {
   network_switch: string | null;
   rtk_local_ip: string | null;
   rtk_status: string | null;
+  ntrip_status: string | null;
+  survey_activation: string | null;
 };
 
 export async function GET() {
@@ -24,7 +26,7 @@ export async function GET() {
   const user = await getChatGPTUser();
   const canEdit = await hasDashboardEditAccess(user?.email);
   const { results } = await env.DB.prepare(
-    "SELECT tower_id, lock_code, network_switch, rtk_local_ip, rtk_status FROM tower_overrides ORDER BY tower_id",
+    "SELECT tower_id, lock_code, network_switch, rtk_local_ip, rtk_status, ntrip_status, survey_activation FROM tower_overrides ORDER BY tower_id",
   ).all<TowerOverrideRow>();
 
   const overrides = Object.fromEntries(
@@ -35,6 +37,8 @@ export async function GET() {
         ...(row.network_switch !== null ? { networkSwitch: row.network_switch } : {}),
         ...(row.rtk_local_ip !== null ? { rtkLocalIp: row.rtk_local_ip } : {}),
         ...(row.rtk_status !== null ? { rtkStatus: row.rtk_status } : {}),
+        ...(row.ntrip_status !== null ? { ntripStatus: row.ntrip_status } : {}),
+        ...(row.survey_activation !== null ? { surveyActivation: row.survey_activation } : {}),
       },
     ]),
   );
