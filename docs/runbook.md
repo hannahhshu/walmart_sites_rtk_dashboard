@@ -30,3 +30,5 @@ After a deployment or ownership change: verify the expected published version, r
 ## Slow Snowflake directory reads
 
 The v125 directory keeps a single refresh active through transient connector/network timeouts. It leaves existing rows visible with an out-of-date notice, waits two minutes before a new read, and resumes attempts only while the tab is visible. Leave the page open; do not repeatedly reload it. Rate-limit delays are honored. Explicit permission/consent/SQL failures still need repair. This recovery does not remove platform time limits or guarantee data during a sustained upstream outage. Check query queued time versus execution time before attributing a delay to warehouse capacity. No automatic write retries are enabled.
+
+The regular browser directory refresh is now every five minutes (v126). Snowflake health refreshes also respect their five-minute interval, including failures. Manual Refresh is still available; directory timeout recovery retains its two-minute cooldown. Cloud Slack monitoring remains hourly.

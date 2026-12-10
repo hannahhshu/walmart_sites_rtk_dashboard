@@ -60,3 +60,8 @@ Cleanup removed 12 tracked legacy-prototype files and 49 verified local generate
 - Permission, consent, schema and binding failures remain actionable errors. No workflow writes or Slack actions are replayed. This does not extend the hosted connector timeout or retrieve the result of the original timed-out query: it retries the read after the cooldown.
 - All 134 application tests, TypeScript and the production build passed. New recovery tests cover timeout-to-success, access failures, rate limits, hidden tabs and one pending read. The pre-existing permissions test fixture now applies existing migration 0017; production migrations were unchanged.
 - Published source commit: `ee265fdc322920bae1b7c6305291985ce0667dd1`.
+
+# Five-minute dashboard refresh — December 10, 2026
+
+- Regular visible-tab directory refresh changed from one minute to five minutes. Snowflake health reads respect their next-refresh timestamp, and failed health reads wait five minutes. The hourly cloud monitor and two-minute directory timeout recovery were unchanged.
+- JavaScript syntax validation, 18 relevant recovery/health/status tests, and the production build passed. Published as Site v126, source `7568138e09e331c031f8ec882d69ca953fb6de35`.

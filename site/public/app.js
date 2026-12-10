@@ -558,10 +558,10 @@ function rtkHealthState(site) {
 }
 
 async function refreshRtkHealth() {
-  if(rtkHealthLoading)return;
+  if(rtkHealthLoading || Date.now()<rtkHealthNextRefreshAt)return;
   rtkHealthLoading=true;rtkHealthByStore={};rtkHealthError=null;
   try {const result=await request('/api/rtk-health',{method:'POST'});rtkHealthByStore=result.healthByStore||{};rtkHealthSource=['grafana','kafka'].includes(result.source)?result.source:'snowflake';rtkHealthNextRefreshAt=Date.now()+(['grafana','kafka'].includes(rtkHealthSource)?15000:300000);}
-  catch {rtkHealthByStore={};rtkHealthError='Health source unavailable. Verify in NOC.';rtkHealthSource='unavailable';rtkHealthNextRefreshAt=Date.now()+30000;}
+  catch {rtkHealthByStore={};rtkHealthError='Health source unavailable. Verify in NOC.';rtkHealthSource='unavailable';rtkHealthNextRefreshAt=Date.now()+300000;}
   finally{rtkHealthLoading=false;render();}
 }
 setInterval(()=>{if(!document.hidden && sites.length && Date.now()>=rtkHealthNextRefreshAt)void refreshRtkHealth();},15000);
@@ -1501,7 +1501,7 @@ window.addEventListener('resize', () => { closeColumnMenus(); applyColumnState()
 
 window.setInterval(() => {
   if (!document.hidden) void refresh();
-}, 60_000);
+}, 5 * 60_000);
 
 refresh();
 updateStickyFilterOffset();
