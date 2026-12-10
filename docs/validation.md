@@ -46,3 +46,10 @@ Cleanup removed 12 tracked legacy-prototype files and 49 verified local generate
 - `npm run build` passed in the Sites-managed checkout; automated tests were not run.
 - Published to the existing Walmart DDS Towers Site as version 123; deployment succeeded.
 - Updated GitHub snapshot provenance to version 123, source commit `a1660a31017695afa172cf2b8e9f8207d3d39d32`.
+
+# Dashboard load ordering — December 10, 2026
+
+- The initial tower table refresh now waits only for the tower directory, saved overrides and live dock/tower Snowflake query. NTRIP requests and editor access refresh in the background; RTK health refresh starts after the table returns.
+- `npm run build` passed in the Sites-managed checkout; automated tests were not run.
+- Published to the existing Walmart DDS Towers Site as version 124; deployment succeeded.
+- Updated GitHub snapshot provenance to version 124, source commit `d1566618441ec33294faf84f3ab6c4a50226be02`.

@@ -601,15 +601,19 @@ async function refresh() {
     render();
   }
   try {
+    // Secondary panels must not hold the main tower directory behind Slack,
+    // editor-access, or the separate RTK health Snowflake query.
+    void refreshNtripRequests();
+    void refreshEditorAccess();
     const [savedSites, liveTowerData] = await Promise.all([
       request('/api/sites'),
       request('/api/live-tower-overrides'),
-      refreshNtripRequests(),
-      refreshEditorAccess(),
-      refreshRtkHealth(),
     ]);
     canEditDashboard = liveTowerData.canEdit === true;
     await refreshLiveDockZips(savedSites, liveTowerData.overrides || {}, liveTowerData.rtkComputers || {}, statusRevision);
+    // RTK health scans a separate telemetry archive. Load it after the table
+    // so health latency cannot keep the dashboard's initial view empty.
+    void refreshRtkHealth();
   } catch (error) {
     if (statusRevision !== rtkStatusRevision || pendingUnits.size) return;
     sites = previousSites;
