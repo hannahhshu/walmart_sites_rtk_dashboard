@@ -39,3 +39,10 @@ Cleanup removed 12 tracked legacy-prototype files and 49 verified local generate
 - `npm run build` passed in the Sites-managed checkout; automated tests were not run.
 - Published to the existing Walmart DDS Towers Site as version 122; deployment succeeded.
 - Updated the GitHub snapshot provenance to version 122, source commit `09c806118b9e3f473f50c61515aaeaa147e6de84`.
+
+# Latest ZIP lookup disabled — December 10, 2026
+
+- Removed the all-history `FCT_P2_SITE_CAPACITY` latest-ZIP lookup from the dashboard query. ZIP ID and ZIP last-seen fields remain in the response shape but are returned as `NULL`; current dock status and tower data remain queried.
+- `npm run build` passed in the Sites-managed checkout; automated tests were not run.
+- Published to the existing Walmart DDS Towers Site as version 123; deployment succeeded.
+- Updated GitHub snapshot provenance to version 123, source commit `a1660a31017695afa172cf2b8e9f8207d3d39d32`.

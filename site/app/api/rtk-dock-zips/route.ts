@@ -16,14 +16,6 @@ ${LATEST_DOCK_TOWERS_SQL}
 ), scoped_docks AS (
   SELECT d.* FROM latest_dock_tower d
   JOIN rtk_towers t ON t.TOWER_ID = d.TOWER_ID
-), latest_zip_per_dock AS (
-  SELECT sc.DOCK_ID, sc.ZIP_ID, sc.TIME_BUCKET_UTC
-  FROM BIZ.DBT.FCT_P2_SITE_CAPACITY sc
-  WHERE sc.ZIP_ID IS NOT NULL AND sc.DOCK_ID IS NOT NULL
-    AND sc.DOCK_ID IN (SELECT DOCK_ID FROM scoped_docks)
-  QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY sc.DOCK_ID ORDER BY sc.TIME_BUCKET_UTC DESC, sc.ZIP_ID ASC
-  ) = 1
 ), dock_lowered_status AS (
   SELECT
     "asset_id" AS DOCK_ID,
@@ -45,15 +37,14 @@ SELECT
   rt.TOWER_ID,
   rt.INSTANCE_TAG_NAMES AS TOWER_RTK_TAGS,
   dt.DOCK_ID,
-  lz.ZIP_ID,
-  lz.TIME_BUCKET_UTC AS ZIP_LAST_SEEN_UTC,
+  CAST(NULL AS VARCHAR) AS ZIP_ID,
+  CAST(NULL AS TIMESTAMP_NTZ) AS ZIP_LAST_SEEN_UTC,
   dls.IS_LOWERED,
   dls.DOCK_OPS_MODE,
   dls.OCCUPYING_ZIP_ID,
   dls.LOWERED_STATUS_TS
 FROM rtk_towers rt
 LEFT JOIN scoped_docks dt ON rt.TOWER_ID = dt.TOWER_ID
-LEFT JOIN latest_zip_per_dock lz ON dt.DOCK_ID = lz.DOCK_ID
 LEFT JOIN dock_lowered_status dls ON dt.DOCK_ID = dls.DOCK_ID
 -- Keep this dashboard-only exclusion out of the shared tower query used by monitoring.
 WHERE rt.TOWER_ID <> 'p2-tower-92'
