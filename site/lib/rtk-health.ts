@@ -76,7 +76,11 @@ export function decodeRtkHealth(envelope:unknown,now=Date.now()):Record<string,S
  const output:Record<string,SiteHealth>={};
  for(const row of r.data) {
   if(!Array.isArray(row)||row.length!==3||!/^\d{4}$/.test(row[0])||output[row[0]])throw new Error('Invalid RTK health mapping.');
-  const raw=JSON.parse(row[2]);if(!Array.isArray(raw))throw new Error('Invalid RTK stations.');
+ // A SQL NULL (or empty cell) means this store has no station payload;
+ // report it as unavailable below instead of failing the entire health response.
+ const parsedStations=row[2]==null||row[2]===''?[]:JSON.parse(row[2]);
+ const raw=parsedStations==null?[]:parsedStations;
+ if(!Array.isArray(raw))throw new Error('Invalid RTK stations.');
   const stations:StationHealth[]=raw.filter(x=>x?.id!=null).map(x=>{
    if(!['Zipline 1','Zipline 2'].includes(x.kind)||typeof x.id!=='string'||! /^[A-Za-z0-9-]{1,80}$/.test(x.id))throw new Error('Invalid RTK identity.');
    const observedAt=finiteTime(x.observedAt)?x.observedAt:null,lastSeenAt=finiteTime(x.lastSeenAt)?x.lastSeenAt:null;

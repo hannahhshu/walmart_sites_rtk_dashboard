@@ -32,3 +32,10 @@ Cleanup removed 12 tracked legacy-prototype files and 49 verified local generate
 - `npm run build` passed in the Sites-managed checkout. Automated tests were not run.
 - Published to the existing Walmart DDS Towers Site as version 121 (deployment succeeded). The post-publish check showed zero Site errors in the previous 30 minutes. The Snowflake query itself was checked against the connector response; the dashboard route was not separately exercised end to end.
 - Synced the two changed source files and updated snapshot provenance to Site version 121, commit `6ba3909f14602b75412e0d276c4996e6e09b70b5`.
+
+# RTK health NULL handling — December 10, 2026
+
+- Updated the health result decoder to treat a SQL `NULL` or empty station aggregate as no available station payload, so that site reports `Unavailable` rather than failing the full health response.
+- `npm run build` passed in the Sites-managed checkout; automated tests were not run.
+- Published to the existing Walmart DDS Towers Site as version 122; deployment succeeded.
+- Updated the GitHub snapshot provenance to version 122, source commit `09c806118b9e3f473f50c61515aaeaa147e6de84`.
