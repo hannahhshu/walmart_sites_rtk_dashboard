@@ -24,3 +24,11 @@ The native Google Doc was read back: full text matched the prepared guide, with 
 This handoff did not redeploy the live Site, change its audience, transfer ownership, edit operational statuses, approve NTRIP, submit synthetic observations or send Slack test messages. No live Grafana/Kafka measurement or production Kafka host was verified. A fresh clone on the successor's device still needs her own accounts, tools and approved connections. The exact scheduling model and future successful execution were not verified by inspecting the schedule toggle.
 
 Cleanup removed 12 tracked legacy-prototype files and 49 verified local generated deployment archives. Unique source checkouts, user documents, and unreviewed ZIP files were retained outside the clean handoff. No recursive source-directory deletion was performed.
+
+# Snowflake API fix — December 10, 2026
+
+- Root cause: the Snowflake query returned SQL `NULL` values for nullable ZIP/status fields. The API decoder treated those values as malformed, so the dashboard displayed “Snowflake data unavailable.”
+- Updated the result parser to accept nullable `NULL` values and added privacy-safe parser-failure diagnostics (request ID and static reason only; no row contents).
+- `npm run build` passed in the Sites-managed checkout. Automated tests were not run.
+- Published to the existing Walmart DDS Towers Site as version 121 (deployment succeeded). The post-publish check showed zero Site errors in the previous 30 minutes. The Snowflake query itself was checked against the connector response; the dashboard route was not separately exercised end to end.
+- Synced the two changed source files and updated snapshot provenance to Site version 121, commit `6ba3909f14602b75412e0d276c4996e6e09b70b5`.

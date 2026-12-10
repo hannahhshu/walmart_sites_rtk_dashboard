@@ -28,7 +28,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 function parseTimestamp(value: unknown, column: string): string | null {
-  if (value === "") return null;
+  if (value === null || value === "") return null;
   if (typeof value !== "string") throw new Error(`Invalid ${column}`);
 
   let milliseconds: number;
@@ -63,14 +63,14 @@ function parseTags(value: unknown): string[] {
 }
 
 function parseBoolean(value: unknown): boolean | null {
-  if (value === "") return null;
+  if (value === null || value === "") return null;
   if (value === "true") return true;
   if (value === "false") return false;
   throw new Error("Invalid IS_LOWERED");
 }
 
 function parseString(value: unknown, column: string): string | null {
-  if (value === "") return null;
+  if (value === null || value === "") return null;
   if (typeof value !== "string") throw new Error(`Invalid ${column}`);
   return value;
 }

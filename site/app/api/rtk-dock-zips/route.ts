@@ -94,7 +94,11 @@ export async function POST(request: Request) {
     return Response.json(decoded, {
       headers: { "Cache-Control": "private, no-store" },
     });
-  } catch {
+  } catch (error) {
+    console.error("dashboard-snowflake-decode", JSON.stringify({
+      requestId: result.requestId ?? null,
+      reason: error instanceof Error ? error.message : "Unknown decoder error",
+    }));
     return Response.json(
       { error: "Snowflake returned an incomplete or invalid result." },
       { status: 502, headers: { "Cache-Control": "private, no-store" } },
