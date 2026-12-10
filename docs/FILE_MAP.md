@@ -242,3 +242,5 @@ Paths below are relative to the repository root. This inventory covers every fil
 | `site/vendor/shadcn-tailwind-4.13.0.LICENSE.md` | Vendored UI CSS or required license; retain licensing. |
 | `site/vendor/shadcn-tailwind-4.13.0.css` | Vendored UI CSS or required license; retain licensing. |
 | `site/vite.config.ts` | Vinext, Sites and local binding/preview configuration. |
+
+`site/test/directory-recovery.test.mjs` tests the read-only directory recovery loop, including cooldowns, permanent access failures, hidden tabs and single pending requests.

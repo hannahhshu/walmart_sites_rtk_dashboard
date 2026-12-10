@@ -53,3 +53,10 @@ Cleanup removed 12 tracked legacy-prototype files and 49 verified local generate
 - `npm run build` passed in the Sites-managed checkout; automated tests were not run.
 - Published to the existing Walmart DDS Towers Site as version 124; deployment succeeded.
 - Updated GitHub snapshot provenance to version 124, source commit `d1566618441ec33294faf84f3ab6c4a50226be02`.
+
+# Snowflake directory waiting and recovery — December 10, 2026
+
+- Site v125 preserves loaded rows and keeps waiting after transient read timeouts. Read-only directory attempts cool down for two minutes; rate limits honor retry timing. Hidden tabs do not start recovery attempts, and the Refresh button cannot launch overlapping directory loads.
+- Permission, consent, schema and binding failures remain actionable errors. No workflow writes or Slack actions are replayed. This does not extend the hosted connector timeout or retrieve the result of the original timed-out query: it retries the read after the cooldown.
+- All 134 application tests, TypeScript and the production build passed. New recovery tests cover timeout-to-success, access failures, rate limits, hidden tabs and one pending read. The pre-existing permissions test fixture now applies existing migration 0017; production migrations were unchanged.
+- Published source commit: `ee265fdc322920bae1b7c6305291985ce0667dd1`.

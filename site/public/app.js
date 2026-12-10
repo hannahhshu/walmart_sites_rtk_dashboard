@@ -580,11 +580,19 @@ function renderActiveFilters(filters) {
 
 async function request(url, options = {}) {
   const response = await fetch(url, { ...options, headers: { ...(options.body ? { 'content-type': 'application/json' } : {}), ...options.headers } });
-  const result = await response.json();
+  let result;
+  try { result = await response.json(); }
+  catch (cause) {
+    const error = new Error('The server did not return a readable response.');
+    error.httpStatus = response.status;
+    throw error;
+  }
   if (!response.ok || (result?.status && result.status !== 'success')) {
     const error = new Error(result?.error || result?.message || 'Could not complete the request.');
     error.status = result?.status;
     error.action = result?.action;
+    error.httpStatus = response.status;
+    error.retryAfterMs = result?.retryAfterMs;
     throw error;
   }
   return result;
@@ -596,6 +604,8 @@ async function refresh() {
   refreshInProgress = true;
   const previousSites = sites;
   $('#refresh-button').classList.add('spinning');
+  $('#refresh-button').disabled = true;
+  setDirectoryLoadStatus(sites.length ? 'Refreshing Snowflake data. Existing rows may be out of date.' : 'Loading Snowflake data. You can leave this page open.');
   if (!sites.length) {
     emptyStateMessage = { title: 'Loading Snowflake data', copy: 'Waiting for the live Snowflake query to finish.' };
     render();
@@ -605,18 +615,30 @@ async function refresh() {
     // editor-access, or the separate RTK health Snowflake query.
     void refreshNtripRequests();
     void refreshEditorAccess();
-    const [savedSites, liveTowerData] = await Promise.all([
-      request('/api/sites'),
-      request('/api/live-tower-overrides'),
-    ]);
-    canEditDashboard = liveTowerData.canEdit === true;
-    await refreshLiveDockZips(savedSites, liveTowerData.overrides || {}, liveTowerData.rtkComputers || {}, statusRevision);
+    await waitForDirectoryRead(async () => {
+      // Re-read overrides on every attempt so a long wait cannot reuse old edits.
+      const [savedSites, liveTowerData] = await Promise.all([
+        request('/api/sites'),
+        request('/api/live-tower-overrides'),
+      ]);
+      canEditDashboard = liveTowerData.canEdit === true;
+      await refreshLiveDockZips(savedSites, liveTowerData.overrides || {}, liveTowerData.rtkComputers || {}, statusRevision);
+    }, delay => {
+      const message = `Snowflake is taking longer than usual. Keeping this page open and checking again in ${Math.ceil(delay / 1000)} seconds.${sites.length ? ' Existing rows may be out of date.' : ''}`;
+      setDirectoryLoadStatus(message);
+      if (!sites.length) {
+        emptyStateMessage = { title: 'Waiting for Snowflake data', copy: message };
+        render();
+      }
+    });
+    setDirectoryLoadStatus('');
     // RTK health scans a separate telemetry archive. Load it after the table
     // so health latency cannot keep the dashboard's initial view empty.
     void refreshRtkHealth();
   } catch (error) {
     if (statusRevision !== rtkStatusRevision || pendingUnits.size) return;
     sites = previousSites;
+    setDirectoryLoadStatus(sites.length ? `Data may be out of date: ${error.message}` : '');
     if (!sites.length) {
       emptyStateMessage = { title: 'Snowflake data unavailable', copy: error.message };
       render();
@@ -634,7 +656,36 @@ async function refresh() {
     showToast(sites.length ? `Data may be stale: ${error.message}` : error.message, true);
   } finally {
     $('#refresh-button').classList.remove('spinning');
+    $('#refresh-button').disabled = false;
     refreshInProgress = false;
+  }
+}
+
+function setDirectoryLoadStatus(message) {
+  const status = $('#data-load-status');
+  if (status) { status.textContent = message; status.hidden = !message; }
+}
+
+// Only the read-only directory pipeline uses recovery. Never replay workflow
+// mutations, Slack delivery, or status saves after an uncertain response.
+async function waitForDirectoryRead(read, onWait, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), isHidden = () => document.hidden) {
+  for (;;) {
+    try { return await read(); }
+    catch (error) {
+      const transient = ['upstream_error', 'request_context_expired', 'rate_limited', 'internal_error'].includes(error.status)
+        || [408, 429, 502, 503, 504].includes(error.httpStatus)
+        || error.name === 'TypeError'
+        || (error.status === 'tool_error' && /timed?\s*out|timeout/i.test(error.message));
+      // Explicit access/schema failures always need attention, even on a 5xx.
+      if (!transient || ['reauthentication_required', 'connector_access_disabled', 'tool_not_allowed', 'tool_not_found', 'invalid_request', 'binding_unavailable'].includes(error.status)) throw error;
+      // A timed-out read may still be running upstream. Cool down instead of
+      // immediately adding another query to the shared warehouse queue.
+      const minimum = error.status === 'rate_limited' || error.httpStatus === 429 ? 30_000 : 120_000;
+      const delay = Number.isSafeInteger(error.retryAfterMs) && error.retryAfterMs >= 0 ? Math.max(minimum, error.retryAfterMs) : minimum;
+      onWait(delay);
+      await sleep(delay);
+      while (isHidden()) await sleep(5_000);
+    }
   }
 }
 

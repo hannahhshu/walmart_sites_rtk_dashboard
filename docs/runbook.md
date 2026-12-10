@@ -26,3 +26,7 @@ For code: use the Sites version history and supported rollback/deployment of a k
 
 ## Routine check
 After a deployment or ownership change: verify the expected published version, read-only directory/health, one authorized field-edit test using a nonoperational fixture where possible, and the next legitimate cloud run. Live Slack tests require an explicitly approved target and content. Record what was actually verified and any unresolved access or data limitations.
+
+## Slow Snowflake directory reads
+
+The v125 directory keeps a single refresh active through transient connector/network timeouts. It leaves existing rows visible with an out-of-date notice, waits two minutes before a new read, and resumes attempts only while the tab is visible. Leave the page open; do not repeatedly reload it. Rate-limit delays are honored. Explicit permission/consent/SQL failures still need repair. This recovery does not remove platform time limits or guarantee data during a sustained upstream outage. Check query queued time versus execution time before attributing a delay to warehouse capacity. No automatic write retries are enabled.
