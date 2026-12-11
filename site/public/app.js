@@ -969,7 +969,14 @@ async function saveStatus(siteId, unitId, status) {
       method: 'PATCH',
       body: JSON.stringify({ rtkStatus: status }),
     });
-    if (result.saved !== true || result.rtkStatus !== status) throw new Error('The saved RTK status could not be confirmed. Refresh before retrying.');
+    let savedStatus = result.rtkStatus;
+    if (result.saved === true && savedStatus === undefined) {
+      // Reconcile older acknowledgements with storage using a read, never a
+      // second PATCH. This does not wait for Snowflake or reload the page.
+      const latest = await request('/api/live-tower-overrides');
+      savedStatus = latest.overrides?.[site.overrideTowerId || site.towerId]?.rtkStatus;
+    }
+    if (result.saved !== true || savedStatus !== status) throw new Error('The saved RTK status could not be confirmed. Please check the current status before retrying.');
     showToast('RTK status saved.');
   } catch (error) {
     site.units.forEach(item => { item.status = previous.get(item.id); });

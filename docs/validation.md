@@ -65,3 +65,9 @@ Cleanup removed 12 tracked legacy-prototype files and 49 verified local generate
 
 - Regular visible-tab directory refresh changed from one minute to five minutes. Snowflake health reads respect their next-refresh timestamp, and failed health reads wait five minutes. The hourly cloud monitor and two-minute directory timeout recovery were unchanged.
 - JavaScript syntax validation, 18 relevant recovery/health/status tests, and the production build passed. Published as Site v126, source `7568138e09e331c031f8ec882d69ca953fb6de35`.
+
+# RTK status acknowledgement — December 10, 2026
+
+- Fixed the mismatch between PATCH returning only saved/towerId and the client requiring rtkStatus. The API now returns the actual persisted RTK status. A legacy acknowledgement triggers one read-only verification of overrides, without reloading the page or repeating the PATCH.
+- All 137 application tests, TypeScript and the production build passed. Regression coverage checks all persisted status values, legacy read-back success and mismatches. No live tower statuses were changed for testing.
+- Published Site v127, source `ca1e29ca00894cae7906794814427aed617eabae`.

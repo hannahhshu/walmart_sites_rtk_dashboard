@@ -9,7 +9,7 @@ function harness(){
  const db=new DatabaseSync(':memory:');
  for(const file of fs.readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())db.exec(fs.readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
  let editor=true,signedIn=true;
- const storage={prepare(sql){const statement=db.prepare(sql);function bound(args=[]){return {bind(...a){return bound(a);},async run(){return statement.run(...args);},async all(){return {results:statement.all(...args)};}};}return bound();}};
+ const storage={prepare(sql){const statement=db.prepare(sql);function bound(args=[]){return {bind(...a){return bound(a);},async run(){return statement.run(...args);},async first(){return statement.get(...args)||null;},async all(){return {results:statement.all(...args)};}};}return bound();}};
  const modules={'cloudflare:workers':{env:{DB:storage}},'@/app/chatgpt-auth':{getChatGPTUser:async()=>signedIn?{email:'fixture@flyzipline.com'}:null},'@/lib/dashboard-editors':{hasDashboardEditAccess:async()=>editor},'@/lib/rtk-computers':{RTK_COMPUTERS:{}},'node:net':{isIP:()=>4}};
  function load(path){const exports={};vm.runInNewContext(ts.transpile(fs.readFileSync(new URL(path,import.meta.url),'utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}),{exports,require:name=>modules[name],Response,URL});return exports;}
  const patch=load('../app/api/live-tower-overrides/[towerId]/route.ts').PATCH,get=load('../app/api/live-tower-overrides/route.ts').GET;

@@ -130,8 +130,15 @@ export async function PATCH(request: Request, context: RouteContext) {
     Object.hasOwn(values, "surveyActivation") ? 1 : 0,
   ).run();
 
+  // Read the persisted value back, rather than acknowledging only the write.
+  // The client uses this value to confirm its selected RTK status in place.
+  const persisted = Object.hasOwn(values, "rtkStatus")
+    ? await env.DB.prepare("SELECT rtk_status FROM tower_overrides WHERE tower_id = ?")
+      .bind(towerId).first<{ rtk_status: string | null }>()
+    : null;
+
   return Response.json(
-    { saved: true, towerId },
+    { saved: true, towerId, ...(persisted ? { rtkStatus: persisted.rtk_status } : {}) },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

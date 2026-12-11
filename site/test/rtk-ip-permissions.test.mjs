@@ -62,6 +62,22 @@ function harness() {
     add:load('../app/api/dashboard-editors/route.ts').POST,
     editors:load('../app/api/dashboard-editors/route.ts').GET};
 }
+
+test('RTK status acknowledgements return the actual persisted value expected by the page', async () => {
+  const h=harness();
+  try {
+    h.setUser('hannah.shu@flyzipline.com');
+    for (const status of ['Active','In progress','Down','Not active, survey completed']) {
+      const response=await h.patch(request({rtkStatus:status}),context);
+      assert.equal(response.status,200);
+      const result=await response.json();
+      assert.equal(result.saved,true);
+      assert.equal(result.rtkStatus,status);
+      assert.equal(result.rtkStatus,h.db.prepare('SELECT rtk_status FROM tower_overrides WHERE tower_id=?').get('p2-tower-265').rtk_status);
+      assert.equal(Object.hasOwn(result,'lockCode'),false);
+    }
+  } finally { h.db.close(); }
+});
 const context = {params:Promise.resolve({towerId:'p2-tower-265'})};
 const request = (body, origin='https://site.test') => new Request('https://site.test/api/live-tower-overrides/p2-tower-265', {method:'PATCH',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});
 

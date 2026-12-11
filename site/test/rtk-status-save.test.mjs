@@ -23,6 +23,28 @@ test('failed RTK saves restore the prior status and show an error',async()=>{
  const h=harness();h.fail();await h.ctx.saveStatus(h.site.id,h.site.units[0].id,'Down');assert.equal(h.site.units[0].status,'Active');assert.equal(h.toasts.at(-1)[1],true);assert.match(h.ctx.statusSaveErrors.get(h.site.towerId),/not confirmed saved/);
 });
 
+test('legacy save acknowledgements are verified in place with one read and no repeated write',async()=>{
+ const h=harness();let writes=0,reads=0;
+ h.ctx.request=async(url,options={})=>{
+  if(options.method==='PATCH'){writes++;return {saved:true};}
+  assert.equal(url,'/api/live-tower-overrides');reads++;
+  return {overrides:{'p2-tower-264':{rtkStatus:'Down'}}};
+ };
+ await h.ctx.saveStatus(h.site.id,h.site.units[0].id,'Down');
+ assert.equal(writes,1);assert.equal(reads,1);
+ assert.equal(h.site.units[0].status,'Down');
+ assert.equal(h.ctx.statusSaveErrors.size,0);
+ assert.deepEqual(h.toasts.at(-1),['RTK status saved.']);
+});
+
+test('a read-back mismatch never reports an unconfirmed status as saved',async()=>{
+ const h=harness();
+ h.ctx.request=async(url,options={})=>options.method==='PATCH'?{saved:true}:{overrides:{'p2-tower-264':{rtkStatus:'Active'}}};
+ await h.ctx.saveStatus(h.site.id,h.site.units[0].id,'Down');
+ assert.equal(h.site.units[0].status,'Active');
+ assert.match(h.ctx.statusSaveErrors.get(h.site.towerId),/not confirmed saved/);
+});
+
 test('refresh is skipped while an RTK save is pending',async()=>{
  const h=harness();h.ctx.pendingUnits.add(h.site.units[0].id);await h.ctx.refresh();assert.equal(h.ctx.refreshInProgress,false);assert.equal(h.ctx.sites[0],h.site);
 });
