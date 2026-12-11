@@ -14,7 +14,7 @@ function harness(){
   if(url==='/api/rtk-dock-zips'){started();await dock;return {rows:[{TOWER_ID:'p2-tower-264',SITE_NAME:site.siteName,IS_LOWERED:false}]};}
   if(options.method==='PATCH'){if(fail)throw Error('Permission could not be verified.');stored=JSON.parse(options.body).rtkStatus;return {saved:true,rtkStatus:stored};}
   throw Error(url);
- }});vm.runInContext(refreshFns+';'+saveFn,ctx);return {ctx,toasts,site,dockStarted,resolveDock:()=>resolveDock(),stored:()=>stored,fail:()=>fail=true};
+ }});vm.runInContext('const STATION_MAC_BY_TOWER={};'+refreshFns+';'+saveFn,ctx);return {ctx,toasts,site,dockStarted,resolveDock:()=>resolveDock(),stored:()=>stored,fail:()=>fail=true};
 }
 test('an older in-flight refresh cannot revert a successfully saved RTK status',async()=>{
  const h=harness();const refresh=h.ctx.refresh();await h.dockStarted;await h.ctx.saveStatus(h.site.id,h.site.units[0].id,'Down');assert.equal(h.stored(),'Down');h.resolveDock();await refresh;assert.equal(h.ctx.sites[0].units[0].status,'Down');

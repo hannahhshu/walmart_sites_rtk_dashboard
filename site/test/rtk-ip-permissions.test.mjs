@@ -36,6 +36,7 @@ function harness() {
   db.exec(fs.readFileSync(new URL('../drizzle/0015_mature_proteus.sql', import.meta.url), 'utf8'));
   db.exec(fs.readFileSync(new URL('../drizzle/0016_certain_vampiro.sql', import.meta.url), 'utf8'));
   db.exec(fs.readFileSync(new URL('../drizzle/0017_breezy_calypso.sql', import.meta.url), 'utf8'));
+  db.exec(fs.readFileSync(new URL('../drizzle/0018_station_mac_address.sql', import.meta.url), 'utf8'));
   let user;
   const groupMembers=new Set(['hannah.shu@flyzipline.com','gio.baena@flyzipline.com','evan.britton@flyzipline.com','johnny.axtell@flyzipline.com','pavani.tenneti@flyzipline.com','stephen.quinlan@flyzipline.com','tom.pooler@flyzipline.com']);
   const env = { DB: { prepare(sql) {
@@ -62,6 +63,22 @@ function harness() {
     add:load('../app/api/dashboard-editors/route.ts').POST,
     editors:load('../app/api/dashboard-editors/route.ts').GET};
 }
+
+test('station MAC edits are authorized, validated, persisted and readable without exposing lock codes', async () => {
+ const h=harness();try{
+  h.setUser('viewer@example.com');assert.equal((await h.patch(request({stationMacAddress:'aa:bb:cc:dd:ee:ff'}),context)).status,403);
+  h.setUser('hannah.shu@flyzipline.com');
+  for(const invalid of [null,42,'aa:bb','GG:11:22:33:44:55','<script>'])assert.equal((await h.patch(request({stationMacAddress:invalid}),context)).status,400);
+  await h.patch(request({rtkStatus:'Active',rtkLocalIp:'192.168.1.10',networkSwitch:'22'}),context);
+  const result=await(await h.patch(request({stationMacAddress:' aa-bb-cc-dd-ee-ff '}),context)).json();
+  assert.deepEqual(result,{saved:true,towerId:'p2-tower-265',stationMacAddress:'AA:BB:CC:DD:EE:FF'});
+  const row=h.db.prepare('SELECT * FROM tower_overrides').get();
+  assert.equal(row.station_mac_address,'AA:BB:CC:DD:EE:FF');assert.equal(row.rtk_status,'Active');assert.equal(row.rtk_local_ip,'192.168.1.10');assert.equal(row.network_switch,'22');
+  h.setUser('viewer@example.com');const item=(await(await h.get()).json()).overrides['p2-tower-265'];assert.equal(item.stationMacAddress,'AA:BB:CC:DD:EE:FF');assert.equal(Object.hasOwn(item,'lockCode'),false);
+  h.setUser('hannah.shu@flyzipline.com');await h.patch(request({stationMacAddress:''}),context);
+  assert.equal((await(await h.get()).json()).overrides['p2-tower-265'].stationMacAddress,'');
+ }finally{h.db.close();}
+});
 
 test('RTK status acknowledgements return the actual persisted value expected by the page', async () => {
   const h=harness();

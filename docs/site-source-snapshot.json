@@ -1,7 +1,7 @@
 {
-  "capturedOn": "2026-12-10",
-  "publishedVersion": 127,
-  "sourceCommit": "ca1e29ca00894cae7906794814427aed617eabae",
+  "capturedOn": "2026-12-11",
+  "publishedVersion": 128,
+  "sourceCommit": "9b8fc235c08ee989941726c2a3e642e0f9e275e2",
   "projectId": "appgprj_6ac827215f108191baf66db2fb884610",
   "siteUrl": "https://walmart-dds-towers.zipline.chatgpt.site/",
   "excludedGeneratedFiles": [
@@ -41,20 +41,16 @@
       "sha256": "3a73b43170b2908cf92f5761d12aa0941d753eecb46b43d040f2c60b35cc36b5"
     },
     {
-      "path": "README.md",
-      "sha256": "e9ec7fed1e498d11a3c0c9abedee8d5a4ed5e31843b145e6d51e209cae91a0d9"
-    },
-    {
       "path": "app/api/dashboard-editors/route.ts",
       "sha256": "cb03d2deca81de8d971e0290aa722a5328501b45f79a6d3aa6e9da5ab215a666"
     },
     {
       "path": "app/api/live-tower-overrides/[towerId]/route.ts",
-      "sha256": "1783ea716bf7cd3aa31fc5efcf6c9eada354948b1c1da6aefec2a350f5011aed"
+      "sha256": "9a2ae8519615d53853d091795398685fb001cb5f5878141f50b5d148dba751e7"
     },
     {
       "path": "app/api/live-tower-overrides/route.ts",
-      "sha256": "67f5f29a3ac60b20cdbaed5d9fcaec5b6c328b9eba53fb0c3cef9d2add5d8538"
+      "sha256": "1351ba18f18aae9ba9ace84431db59feab390a1638b8418bfe5d07274b1ca0f8"
     },
     {
       "path": "app/api/ntrip-confirmations/route.ts",
@@ -398,7 +394,7 @@
     },
     {
       "path": "db/schema.ts",
-      "sha256": "d3bdd365a57483647d26384d2baeea12271644ea226f00a057ba5f275731557c"
+      "sha256": "089fcbb4a5068dc5c37f307ec6618c969ca37cc7fd87babdbe2daabcb218d4d8"
     },
     {
       "path": "docs/cloud-tower-monitor.md",
@@ -439,6 +435,10 @@
     {
       "path": "docs/slack-test-routing.md",
       "sha256": "d460e493b1e17b7627433639436fcc6070e553556def911f7d7f04bae212269b"
+    },
+    {
+      "path": "docs/station-mac-addresses.md",
+      "sha256": "732996a43fe8ed50e8fce57d083270fcb49b3f003c00062cf4ac34b22211fa35"
     },
     {
       "path": "docs/survey-claims.md",
@@ -533,6 +533,14 @@
       "sha256": "c43969c4c470cecf4a9d0cc5c63f75e1c2b84f582dc4745dfe3273cce22ef373"
     },
     {
+      "path": "drizzle/0018_station_mac_address.sql",
+      "sha256": "267a8ff51540a8b4c4658ac2a66a124a7f974c886dd31ccab587161eabf98b48"
+    },
+    {
+      "path": "drizzle/meta/_journal.json",
+      "sha256": "99d5e56dac366ec953e01a6f5dfcfb952df7537e0e01cd83e566b6a2df092126"
+    },
+    {
       "path": "drizzle/meta/0000_snapshot.json",
       "sha256": "1f0131f113f03425a1267f2a0b24fbadb5464c3bd5fdccfded1c7755206506a0"
     },
@@ -605,8 +613,8 @@
       "sha256": "458449711eb8da0cb9ef167c11769fb1509933066afaf4d918a75962f0d7ab1a"
     },
     {
-      "path": "drizzle/meta/_journal.json",
-      "sha256": "a3d3addee1cbcb0f5535acec300970d4ca88130d25ec1a66ba4474618ec7c1c0"
+      "path": "drizzle/meta/0018_snapshot.json",
+      "sha256": "64d68b4b78ab45ad9c133bc5ee23efa96dfcae4a8548746425f03b584bf13a5d"
     },
     {
       "path": "eslint.config.mjs",
@@ -726,11 +734,11 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "8ec218cc38e32fb3c6f73bf8be73e26ae30909aff42f701f6b0b825d7be707d5"
+      "sha256": "2e44c2763d53e0c8c38e88172e7fa1bb1864c622631f2cafc0076537302d813c"
     },
     {
       "path": "public/dashboard.html",
-      "sha256": "154a88b095e5161121399e65e9edaf213912065c6db7d48d8b98d041ed4b98a8"
+      "sha256": "c9260421217c0cc7fe1d2922d7b7ce524033a4dbe8c05d2b54e094dc122c8669"
     },
     {
       "path": "public/favicon.svg",
@@ -746,11 +754,15 @@
     },
     {
       "path": "public/styles.css",
-      "sha256": "97fc1fad6486c96104ba23a21d6f62a54731b1a00830aa93aa37abdd0849ab7f"
+      "sha256": "318672be0e3d19463a66e797f7cb2d72b3a22e5a5dbba357988935b70e39e2d5"
     },
     {
       "path": "public/window.svg",
       "sha256": "decf1cf7bb22b5c99c4857cfcd5718ce5465c4454166317589c83fc73df74b66"
+    },
+    {
+      "path": "README.md",
+      "sha256": "e9ec7fed1e498d11a3c0c9abedee8d5a4ed5e31843b145e6d51e209cae91a0d9"
     },
     {
       "path": "scripts/build-verified.sh",
@@ -817,16 +829,16 @@
       "sha256": "0cf7450799cddbfffc17ef3cb5658edfb839ce53f338ab3982fc0542908ce42f"
     },
     {
-      "path": "services/rtk-rate-consumer/README.md",
-      "sha256": "2544f8fc8a3a42b51ff4c7e2279e1ee5ca9db1803d0c3a2652a6da33b21e48da"
-    },
-    {
       "path": "services/rtk-rate-consumer/package-lock.json",
       "sha256": "17ab99bf44c274d042d94e8dc4825357342d354a48447a09c7efcd3f6769666d"
     },
     {
       "path": "services/rtk-rate-consumer/package.json",
       "sha256": "115a9ff9c2dd4bafb71ab05fcdd6dba7b305fc1dff9b4f4c29660fdb73c48b4d"
+    },
+    {
+      "path": "services/rtk-rate-consumer/README.md",
+      "sha256": "2544f8fc8a3a42b51ff4c7e2279e1ee5ca9db1803d0c3a2652a6da33b21e48da"
     },
     {
       "path": "services/rtk-rate-consumer/src/http.mjs",
@@ -870,7 +882,7 @@
     },
     {
       "path": "test/live-tower-refresh.test.mjs",
-      "sha256": "d55e73912b80d8c137b6dadb97cfa97c77ca1c5df294e856d62b4507d9a844cd"
+      "sha256": "764465696966729165d6eeb537424ca689010bcf1d3911d04808092e6745f4af"
     },
     {
       "path": "test/lowering-request.test.mjs",
@@ -882,15 +894,19 @@
     },
     {
       "path": "test/rtk-ip-permissions.test.mjs",
-      "sha256": "54b4d4d465ff25cb195dd1076b22a586adb5dbb4ffe6cdd5a7cb4c1d86d6096f"
+      "sha256": "e5e69e264d274ecccc9bb88bae76597f88161a5837ff71eb73ee0e40357a0a64"
     },
     {
       "path": "test/rtk-status-save.test.mjs",
-      "sha256": "fc0572c9c8cf288a793c54e0b306e01bdd98a51c851bf75fa4f24ce389f84dc4"
+      "sha256": "d72f3fbed7a2f11b8a32e3c6e3f873a1c1659655ca5ee9a8f7cce8b176647bd0"
     },
     {
       "path": "test/snowflake-result.test.mjs",
       "sha256": "7da7ba7d78ac8c1ec753e6b54dc71b49cee15a37bde5b660b059430aab0c8e67"
+    },
+    {
+      "path": "test/station-mac.test.mjs",
+      "sha256": "128a8a181126143bdaaf67951fc4685af90c1a6df14ed8587cbf0dc2e31ab45d"
     },
     {
       "path": "test/survey-activation.test.mjs",
@@ -905,12 +921,12 @@
       "sha256": "7199c6e4e400921e8049729840165a39f1476fa97901bed00239e7697bfe8da4"
     },
     {
-      "path": "vendor/shadcn-tailwind-4.13.0.LICENSE.md",
-      "sha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f"
-    },
-    {
       "path": "vendor/shadcn-tailwind-4.13.0.css",
       "sha256": "bc7d83425702955b4cb67cb14ede9d603f9d912376d57a2d81d661094d2a782a"
+    },
+    {
+      "path": "vendor/shadcn-tailwind-4.13.0.LICENSE.md",
+      "sha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f"
     },
     {
       "path": "vite.config.ts",

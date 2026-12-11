@@ -244,3 +244,14 @@ Paths below are relative to the repository root. This inventory covers every fil
 | `site/vite.config.ts` | Vinext, Sites and local binding/preview configuration. |
 
 `site/test/directory-recovery.test.mjs` tests the read-only directory recovery loop, including cooldowns, permanent access failures, hidden tabs and single pending requests.
+
+## Station MAC column additions (v128)
+
+| File | Purpose |
+| --- | --- |
+| `site/docs/station-mac-addresses.md` | Source mapping, access, override priority and maintenance limitations. |
+| `site/drizzle/0018_station_mac_address.sql` | Adds the nullable MAC override field without seeding data. |
+| `site/drizzle/meta/0018_snapshot.json` | Drizzle schema snapshot for migration 0018. |
+| `site/test/station-mac.test.mjs` | Initial mapping, rendering and acknowledged in-place save regressions. |
+
+Existing `site/public/app.js`, `dashboard.html`, `styles.css`, overrides API, DB schema, migration journal and related tests implement the column and protected persistence.

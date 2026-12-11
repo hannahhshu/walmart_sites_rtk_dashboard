@@ -34,3 +34,7 @@ The v125 directory keeps a single refresh active through transient connector/net
 The regular browser directory refresh is now every five minutes (v126). Snowflake health refreshes also respect their five-minute interval, including failures. Manual Refresh is still available; directory timeout recovery retains its two-minute cooldown. Cloud Slack monitoring remains hourly.
 
 RTK status saves update in place. The PATCH response includes the stored rtkStatus; older acknowledgements are reconciled with a read-only overrides GET. A save warning does not necessarily mean the write failed: never automatically repeat writes after an uncertain result. This storage path is independent of Snowflake.
+
+## Station MAC addresses
+
+See [station MAC technical note](../site/docs/station-mac-addresses.md). Initial values are exact tower-ID matches from RTK Computer Info, imported December 11, 2026; the sheet is not polled. An editor can edit or clear a value. Saved D1 values, including empty strings, take priority over defaults. Not recorded means no verified mapping. Do not copy tower 222's address to tower 224 without verification. Migration 0018 is schema-only and preserves existing overrides and workflow history.

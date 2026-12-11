@@ -71,3 +71,10 @@ Cleanup removed 12 tracked legacy-prototype files and 49 verified local generate
 - Fixed the mismatch between PATCH returning only saved/towerId and the client requiring rtkStatus. The API now returns the actual persisted RTK status. A legacy acknowledgement triggers one read-only verification of overrides, without reloading the page or repeating the PATCH.
 - All 137 application tests, TypeScript and the production build passed. Regression coverage checks all persisted status values, legacy read-back success and mismatches. No live tower statuses were changed for testing.
 - Published Site v127, source `ca1e29ca00894cae7906794814427aed617eabae`.
+
+# Station MAC addresses — December 11, 2026
+
+- Added a tower-level Station MAC address column beside RTK local IP, initially populated from 36 exact tower IDs in the supplied RTK Computer Info sheet. No lock-code data was imported. Tower 222 is not assumed to be tower 224.
+- Existing dashboard editors may edit/clear a validated MAC; viewers may read it. D1 overrides take priority over initial defaults. This is not an automatic Sheets or Peplink integration.
+- All 141 application tests, TypeScript and production build passed. Fixture coverage verifies authorization, normalization, persisted acknowledgement, refresh protection and preservation of other tower fields. No live operational fields were changed for tests.
+- Published Site v128, source `9b8fc235c08ee989941726c2a3e642e0f9e275e2`.

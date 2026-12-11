@@ -15,6 +15,47 @@ const STATUS_CHOICES = ['Active', 'Not active, survey completed', 'In progress',
 const SURVEY_ACTIVATION_CHOICES = ['Not recorded', 'Survey completed / Not active', 'Survey not completed / Active', 'Survey not completed / Not active'];
 const COLUMNS = [{ id: 'site', label: 'Site Name' }, { id: 'tower', label: 'Tower ID' }, { id: 'dock', label: 'Dock ID' }, { id: 'zip', label: 'ZIP ID' }, { id: 'rtk-ip', label: 'RTK Local IP' }, { id: 'switch', label: 'Network Switch' }, { id: 'status', label: 'RTK Status' }, { id: 'health', label: 'RTK Health' }, { id: 'raised', label: 'Tower Position' }, { id: 'lock', label: 'Lock Code' }];
 COLUMNS.push({ id: 'lowering-request', label: 'Lowering Request' });
+COLUMNS.splice(COLUMNS.findIndex(column => column.id === 'rtk-ip') + 1, 0, { id: 'station-mac', label: 'Station MAC address' });
+// Initial RTK Computer Info values, tab 1640054386, read December 11, 2026.
+// Exact tower IDs only. Saved overrides, including clearing, take priority.
+const STATION_MAC_BY_TOWER = Object.freeze({
+  "p2-tower-265": "8C:1C:DA:53:B4:04",
+  "p2-tower-264": "8C:1C:DA:56:09:7F",
+  "p2-tower-140": "8C:1C:DA:53:AF:FF",
+  "p2-tower-139": "8C:1C:DA:58:36:27",
+  "p2-tower-237": "8C:1C:DA:53:B6:82",
+  "p2-tower-238": "8C:1C:DA:58:36:E1",
+  "p2-tower-218": "8C:1C:DA:53:B6:81",
+  "p2-tower-217": "8C:1C:DA:58:36:13",
+  "p2-tower-151": "8C:1C:DA:53:B4:00",
+  "p2-tower-150": "8C:1C:DA:58:36:CB",
+  "p2-tower-318": "8C:1C:DA:53:B6:77",
+  "p2-tower-317": "8C:1C:DA:58:37:29",
+  "p2-tower-179": "8C:1C:DA:53:B4:07",
+  "p2-tower-180": "8C:1C:DA:58:36:D9",
+  "p2-tower-190": "8C:1C:DA:53:B4:0E",
+  "p2-tower-191": "8C:1C:DA:58:37:33",
+  "p2-tower-89": "8C:1C:DA:53:B0:42",
+  "p2-tower-88": "8C:1C:DA:58:37:5B",
+  "p2-tower-101": "8C:1C:DA:58:36:B6",
+  "p2-tower-100": "8C:1C:DA:58:37:15",
+  "p2-tower-200": "8C:1C:DA:53:B6:8B",
+  "p2-tower-199": "8C:1C:DA:58:36:DC",
+  "p2-tower-257": "8C:1C:DA:53:B6:85",
+  "p2-tower-256": "8C:1C:DA:56:09:79",
+  "p2-tower-275": "8C:1C:DA:53:B3:FF",
+  "p2-tower-276": "8C:1C:DA:56:09:92",
+  "p2-tower-236": "8C:1C:DA:53:B6:91",
+  "p2-tower-235": "8C:1C:DA:58:36:D6",
+  "p2-tower-223": "8C:1C:DA:53:B6:89",
+  "p2-tower-222": "8C:1C:DA:56:09:94",
+  "p2-tower-156": "8C:1C:DA:53:AF:D6",
+  "p2-tower-157": "8C:1C:DA:58:36:C0",
+  "p2-tower-73": "8C:1C:DA:53:AF:FE",
+  "p2-tower-72": "8C:1C:DA:58:36:F2",
+  "p2-tower-127": "8C:1C:DA:53:B6:8A",
+  "p2-tower-126": "8C:1C:DA:58:37:2C"
+});
 const RTK_LOCAL_IP_BY_TOWER = Object.freeze({
   'p2-tower-265': '192.168.217.79',
   'p2-tower-267': '192.168.217.79',
@@ -504,6 +545,7 @@ function render() {
       <td data-column="dock" data-label="Dock ID">${dockId ? `<span class="dock-id">${escapeHtml(dockId)}</span>` : '<span class="muted-text">No dock assigned</span>'}</td>
       <td data-column="zip" data-label="ZIP ID"><div class="zip-list">${zipDisplay}</div></td>
       ${towerDetailCell('rtk-ip', 'RTK Local IP', rtkLocalIpDisplay)}
+      ${towerDetailCell('station-mac', 'Station MAC address', stationMacControl(site))}
       ${towerDetailCell('switch', 'Network Switch', networkSwitches)}
       ${towerDetailCell('status', 'RTK Status', `<div class="unit-status-list">${statusControls}</div>${alert ? '<span class="zip-flag">Not active</span>' : ''}`)}
       ${towerDetailCell('health', 'RTK Health', rtkHealthCell(site))}
@@ -778,6 +820,7 @@ async function refreshLiveDockZips(savedSites, liveTowerOverrides, rtkComputers 
       site.rtkLocalIpOverride = towerOverride.rtkLocalIp;
       site.units.forEach(unit => { unit.rtkLocalIp = towerOverride.rtkLocalIp; });
     }
+    site.stationMacAddress = typeof towerOverride.stationMacAddress === 'string' ? towerOverride.stationMacAddress : (STATION_MAC_BY_TOWER[towerId] || '');
     const telemetry = livePositionByTower.get(towerId);
     // Never keep a saved position after its current dock or telemetry disappears.
     site.towerPosition = telemetry?.position || 'Choose';
@@ -1037,6 +1080,28 @@ async function saveNetworkSwitch(siteId, unitId, networkSwitch) {
   render();
 }
 
+function stationMacControl(site) {
+  const value = site.stationMacAddress ? `<span class="station-mac-address">${escapeHtml(site.stationMacAddress)}</span>` : '<span class="muted-text">Not recorded</span>';
+  return canEditDashboard ? `<div class="network-switch-value">${value}<button type="button" class="rtk-ip-edit station-mac-edit" data-site-id="${escapeHtml(site.id)}" aria-label="Edit station MAC address for tower ${escapeHtml(site.towerId || site.siteId)}">Edit</button></div>` : value;
+}
+
+const pendingMacEdits = new Set();
+async function saveStationMacAddress(siteId, value) {
+  const site = sites.find(item => item.id === siteId);
+  if (!canEditDashboard || !site || pendingMacEdits.has(siteId) || site.units.some(unit => pendingUnits.has(unit.id))) return;
+  const next = String(value).trim().replace(/-/g, ':').toUpperCase();
+  if (next && !/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(next)) { showToast('Enter six hexadecimal pairs, for example AA:BB:CC:DD:EE:FF.', true); return; }
+  pendingMacEdits.add(siteId);rtkStatusRevision++;
+  site.units.forEach(unit => pendingUnits.add(unit.id));
+  try {
+    const result = await request(`/api/live-tower-overrides/${encodeURIComponent(site.overrideTowerId || site.towerId)}`, {method:'PATCH',body:JSON.stringify({stationMacAddress:next})});
+    if (result.saved !== true || result.stationMacAddress !== next) throw new Error('The saved MAC address could not be confirmed.');
+    site.stationMacAddress = result.stationMacAddress;
+    showToast(next ? 'Station MAC address saved.' : 'Station MAC address cleared.');
+  } catch(error) { showToast(error.message, true); }
+  finally { pendingMacEdits.delete(siteId);site.units.forEach(unit => pendingUnits.delete(unit.id));rtkStatusRevision++;render(); }
+}
+
 const pendingIpEdits = new Set();
 async function saveRtkLocalIp(siteId, value) {
   if (!canEditDashboard || pendingIpEdits.has(siteId)) return;
@@ -1160,6 +1225,15 @@ sitesBody.addEventListener('click', event => {
     return;
   }
   const editIpButton = event.target.closest('.rtk-ip-edit');
+  const editMacButton = event.target.closest('.station-mac-edit');
+  if (editMacButton) {
+    if (!canEditDashboard) return;
+    const site = sites.find(item => item.id === editMacButton.dataset.siteId);
+    if (!site || pendingMacEdits.has(site.id)) return;
+    const value = window.prompt(`Enter station MAC address for ${site.towerId || site.siteId}. Leave blank to clear.`, site.stationMacAddress || '');
+    if (value !== null) void saveStationMacAddress(site.id, value);
+    return;
+  }
   if (editIpButton) {
     if (!canEditDashboard) return;
     const site = sites.find(item => item.id === editIpButton.dataset.siteId);

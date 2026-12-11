@@ -1,0 +1,1 @@
+ALTER TABLE `tower_overrides` ADD `station_mac_address` text;

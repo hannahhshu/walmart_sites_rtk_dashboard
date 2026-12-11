@@ -12,6 +12,7 @@ export const towerOverrides = sqliteTable("tower_overrides", {
   lockCode: text("lock_code"),
   networkSwitch: text("network_switch"),
   rtkLocalIp: text("rtk_local_ip"),
+  stationMacAddress: text("station_mac_address"),
   rtkComputerName: text("rtk_computer_name"),
   rtkStatus: text("rtk_status"),
   ntripStatus: text("ntrip_status"),

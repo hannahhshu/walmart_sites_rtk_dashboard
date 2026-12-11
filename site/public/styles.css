@@ -633,3 +633,6 @@ html[data-theme=dark] .tower-workflow{background:#24212c;border-color:#41394e}ht
 
 .unit-status-list .dot-down,#status-filter-options .dot-down{background:#9f1239}
 html[data-theme=dark] .unit-status-list .dot-down,html[data-theme=dark] #status-filter-options .dot-down{background:#e11d48}
+
+.station-mac-address{font-family:ui-monospace,monospace;font-size:.8125rem;overflow-wrap:anywhere}
+@media(min-width:761px){.table-wrap [data-column="site"]{width:9%}.table-wrap [data-column="tower"]{width:7%}.table-wrap [data-column="dock"]{width:7%}.table-wrap [data-column="zip"]{width:8%}.table-wrap [data-column="rtk-ip"]{width:9%}.table-wrap [data-column="station-mac"]{width:10%}.table-wrap [data-column="switch"]{width:6%}.table-wrap [data-column="status"]{width:9%}.table-wrap [data-column="health"]{width:11%}.table-wrap [data-column="raised"]{width:7%}.table-wrap [data-column="lock"]{width:5%}.table-wrap [data-column="lowering-request"]{width:12%}}
